@@ -37,6 +37,8 @@ This repository contains skill definitions for building Dapr Workflow applicatio
   - `review-workflow-activity/REFERENCE.md` — Detailed reference and worked example for the activity review skill
   - `review-workflow-management/SKILL.md` — Skill for reviewing the HTTP management endpoints exposed for Dapr Workflows
   - `review-workflow-management/REFERENCE.md` — Detailed reference and worked example for the management endpoint review skill
+  - `operate-workflow/SKILL.md` — Skill for troubleshooting and operating workflow runs on a running local or Kubernetes Dapr installation with the Dapr CLI
+  - `operate-workflow/REFERENCE.md` — `dapr workflow` and `dapr scheduler` command reference, the consequence of each state-changing command, and what each of the four diagnosis questions can return
 
 ### Agent skills
 
@@ -128,6 +130,10 @@ Run `create-diagram` to draw a Dapr architecture diagram from a description, a M
 - `review-workflow-determinism` — flags non-deterministic constructs in workflow bodies that would break replay.
 - `review-workflow-activity` — flags idempotency, error-handling, and convention issues inside activities.
 - `review-workflow-management` — checks the HTTP management surface (start, status, terminate, pause, resume, raise-event, purge) against the canonical shape used by the `create-workflow-*` skills.
+
+**Troubleshoot or operate running workflows:**
+
+Run `operate-workflow` against a running Dapr installation, local (`dapr run`) or Kubernetes. It lists instances, reads their history, the Scheduler reminders that will wake them and the sidecar logs, then names the cause and proposes the CLI commands that fix it. It runs a command that changes state (terminate, rerun, raise-event, purge, Scheduler deletes) only after the user confirms that command, and never edits application code. It needs the Dapr CLI 1.18+, plus `kubectl` for Kubernetes.
 
 **Review an existing agent application** (run any combination, in any order):
 
