@@ -53,6 +53,12 @@ export const FAMILIES = new Map([
         'scope_root',
         'solution-path',
         'workflow-route',
+        // operate-workflow: Dapr CLI arguments (dapr workflow, dapr scheduler).
+        'activity-id',
+        'event-id',
+        'job-name',
+        'reminder-name',
+        'start-time',
         // create-workflow-from-diagram/prompts/** is a prompt corpus with its own
         // placeholder language: IR schema fields, and per-language casings of the
         // authoring names. It is scanned (so <ActivityName> there is still checked)
