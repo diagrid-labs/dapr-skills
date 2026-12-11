@@ -38,7 +38,7 @@ This repository contains Claude Code skill definitions for building Dapr Workflo
   - `review-workflow-management/SKILL.md` — Skill for reviewing the HTTP management endpoints exposed for Dapr Workflows
   - `review-workflow-management/REFERENCE.md` — Detailed reference and worked example for the management endpoint review skill
   - `operate-workflow/SKILL.md` — Skill for troubleshooting and operating workflow runs on a running local or Kubernetes Dapr installation with the Dapr CLI
-  - `operate-workflow/REFERENCE.md` — `dapr workflow` and `dapr scheduler` command reference, how to read histories and Scheduler rows, and the symptom table
+  - `operate-workflow/REFERENCE.md` — `dapr workflow` and `dapr scheduler` command reference, the consequence of each state-changing command, and what each of the four diagnosis questions can return
 
 ### Agent skills
 

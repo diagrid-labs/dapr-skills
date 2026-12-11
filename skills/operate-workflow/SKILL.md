@@ -27,7 +27,7 @@ You MUST follow these phases in order.
 1. **Check prerequisites** — see [Prerequisites](#prerequisites). Stop if the Dapr CLI is missing or older than 1.18.
 2. **Find the target** — work out the mode (local or Kubernetes), the namespace and the app ID. See [Find the target](#find-the-target).
 3. **Triage** — list instances and pick the ones that matter. See [Triage](#triage).
-4. **Diagnose** — for each instance, read its history, then its Scheduler reminders, then the sidecar logs, in that order, and match what you see against the symptom table in [REFERENCE.md](REFERENCE.md#symptoms). Stop collecting once the cause is clear.
+4. **Diagnose** — for each instance, answer the four questions in [Diagnose](#diagnose), in order. Stop once the cause is clear.
 5. **Propose actions** — state the cause, the evidence for it, and the commands that would fix it. Separate what you saw from what you infer.
 6. **Act on confirmation** — run each approved command, then re-check the instance with `dapr workflow history` or `dapr workflow list` to show the result.
 7. **Show final message** — see [Final message](#final-message).
@@ -57,13 +57,14 @@ The statuses are `RUNNING`, `COMPLETED`, `CONTINUED_AS_NEW`, `FAILED`, `CANCELED
 
 ## Diagnose
 
-For each instance the user cares about:
+The same four questions, in this order, for every instance. Each is answered by one command, and [REFERENCE.md](REFERENCE.md#diagnose-the-four-questions) lists what each answer can look like.
 
-1. `dapr workflow history <instance-id> -a <app-id> [-k -n <namespace>]` (add `-o wide` or `-o json` for event IDs, timestamps and full details). The last events tell you where it stopped. For a failure, quote the failing step (the `TaskFailed` error type and message), not only the workflow's top-level failure, which just says it failed. If it failed after a deploy, ask what changed and when, and compare that with the instance's start time: a changed workflow body replaying old history fails where the two diverge.
-2. `dapr scheduler list --filter workflow [-k -n <namespace>] -o wide`, then `--filter activity`. Find the rows for the instance: they are the reminders that will wake it up next.
-3. Sidecar logs for the instance ID: `kubectl logs <pod> -c daprd -n <namespace> | grep <instance-id>` on Kubernetes, or the `dapr run` output locally.
+1. **Where did it stop?** `dapr workflow history <instance-id> -a <app-id> [-k -n <namespace>] -o wide`. Read the last events: an activity outstanding, a timer, a wait for an event (the details name it), a child workflow, or a failure.
+2. **What would wake it next?** `dapr scheduler list --filter workflow [-k -n <namespace>] -o wide`. Find the instance's rows (`workflow/<app-id>/<instance-id>/...`) and read when each is due (`BEGIN`) and whether it has fired (`COUNT`).
+3. **Can anything process it?** Is the app running with its workflow worker connected? Use `dapr list` (or `kubectl get pods -n <namespace>`), and on Kubernetes the Scheduler's `Sidecar connected: <namespace>/<app-id>` log line. If no pod has the app ID, question 1 fails with `app not found`: go straight to questions 2 and 3.
+4. **Why did the step fail?** For a failure, the failing step's `TaskFailed` error type and message, not only the workflow's top-level failure, which only says it failed. If it failed after a deploy, ask what changed and when, and compare that with the instance's start time.
 
-The full command reference, what each output column means, and the symptom-to-cause table are in [REFERENCE.md](REFERENCE.md).
+Then the sidecar logs for the instance ID, if the four answers have not named the cause: `kubectl logs <pod> -c daprd -n <namespace> | grep <instance-id>`, or the `dapr run` output locally.
 
 ## Safety rules
 
