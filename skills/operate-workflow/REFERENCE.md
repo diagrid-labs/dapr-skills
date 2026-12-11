@@ -1,6 +1,6 @@
 # Operate and Troubleshoot Dapr Workflows — Reference
 
-Commands and flags are from Dapr CLI 1.19.1. Runtime behaviour is from Dapr 1.19; the outputs, the reminder names, the `-x` encoding and the no-worker behaviour were checked against a 1.19.3 self-hosted runtime on 2026-12-11. Every `dapr workflow` and `dapr scheduler` command below takes `-k -n <namespace>` on Kubernetes; they are left out of the examples to keep them short.
+Commands and flags are from Dapr CLI 1.19.1. Runtime behaviour is from Dapr 1.19; the outputs, the reminder names, the `-x` encoding and the no-worker behaviour were checked on 2026-12-11 against a 1.19.3 self-hosted runtime and a 1.19.3 Helm install on Kubernetes (three Scheduler replicas, a two-replica app). Every `dapr workflow` and `dapr scheduler` command below takes `-k -n <namespace>` on Kubernetes; they are left out of the examples to keep them short.
 
 ## Contents
 
@@ -32,7 +32,7 @@ Commands and flags are from Dapr CLI 1.19.1. Runtime behaviour is from Dapr 1.19
 | `dapr workflow raise-event <instance-id>/<event-name> -a <app-id> [-x <json>]` | Delivers an external event. The argument is one string, instance ID and event name joined by `/`. | Yes |
 | `dapr workflow rerun <instance-id> -a <app-id> [-e <event-id>] [--new-instance-id <id>] [-x <json>]` | Starts a **new** instance that replays the old history up to `<event-id>` and continues from there. Without `-e` it starts from the beginning. | Yes |
 | `dapr workflow run <WorkflowName> -a <app-id> [-i <instance-id>] [-x <json>] [-s <start-time>]` | Starts a new instance. `-s` takes RFC 3339 or a duration. | Yes |
-| `dapr workflow purge <instance-id>... -a <app-id>` | Deletes terminal instances and their Scheduler jobs. | Yes |
+| `dapr workflow purge <instance-id>... -a <app-id>` | Deletes terminal instances and their Scheduler jobs. A running instance is refused with `orchestration has not yet completed`. | Yes |
 | `dapr workflow purge -a <app-id> --all-older-than <age> [--all-filter-status <STATUS>]` | Bulk purge of terminal instances **created before** that age or time. `--all` purges every terminal instance. | Yes |
 | `dapr workflow purge ... --force` | Purges regardless of state, outside the workflow state machine. Can corrupt state; only when nothing is processing the instance. | Yes |
 
@@ -96,11 +96,12 @@ How to read them:
 
 | Symptom | Check | Likely cause | Fix |
 |---|---|---|---|
-| `dapr workflow list` returns nothing | `dapr list` / `dapr list -k -n <ns>`; the components loaded by the sidecar | Wrong app ID or namespace; the state store lacks `actorStateStore: "true"`; runtime 1.16 without `--connection-string` | Use the app ID that registered the workflow; fix the component (see `../dapr-shared/dapr-statestore.md`) |
+| `dapr workflow list` returns nothing | `dapr list` / `dapr list -k --namespace <ns>`; the components loaded by the sidecar | Wrong app ID or namespace; the state store lacks `actorStateStore: "true"`; runtime 1.16 without `--connection-string` | Use the app ID that registered the workflow; fix the component (see `../dapr-shared/dapr-statestore.md`) |
 | Instance stays `PENDING` | `start-...` row in `dapr scheduler list --filter workflow -o wide`; sidecar logs | No worker has registered the workflow name (app not running, or name mismatch); sidecar not connected to the Scheduler | Start the app or fix the registered name; restart the sidecar if it lost the Scheduler connection |
 | `RUNNING`, last event `TaskScheduled`, nothing for a long time | `activity/...` row; the app's own logs for the activity name | Activity still running; activity not registered under that name in the app; app crashed mid-activity and has not restarted | Wait, or fix registration and restart. If it must stop: `terminate`, then `rerun` once fixed |
 | `RUNNING`, last event `TimerCreated`, past its fire time | `timer-...` row: `BEGIN`, `COUNT` | App's workflow worker not connected (row due, `COUNT` 0, app down); or the sidecar lost its Scheduler connection | Start the app; the overdue timer then fires at once. If the app is up, check the Scheduler pods and the sidecar's Scheduler connection; on runtimes older than 1.16.13 a lost Scheduler stream never reconnected, so restart the sidecar and upgrade |
 | `RUNNING`, waiting for an event that the sender says it sent | History has no `EventRaised`; the `TimerCreated` details name the event it waits on (`origin=externalEvent(<event-name>)`); the sender's logs | Event sent to a different instance ID, app ID or event name | `raise-event <instance-id>/<event-name>` with the name from the history |
+| Every `dapr workflow -k` command fails with `dapr app with id '<app-id>' not found in namespace <namespace>` | `kubectl get pods -n <namespace>`; `dapr list -k -A`; `dapr scheduler list` still works | No running pod has that app ID: scaled to zero, crash-looping, wrong namespace or wrong app ID | Fix the deployment. Due timers wait in the Scheduler (`COUNT` 0) and fire as soon as a pod connects |
 | `terminate`, `raise-event`, `purge` and similar fail with `no workflow worker is connected for app '<app-id>'` | `dapr list`; the app's process or pod; `list` and `history` still work | The app process is down or has not registered its workflow worker with the sidecar; the sidecar alone cannot run workflow operations | Start the app (or wait for it to connect) and retry |
 | `FAILED` | `list -s FAILED -o wide` (the `FAILURE MESSAGE` column groups them); then `history` on one instance per message | Activity threw and retries ran out; non-determinism error after a code change; a 1.19 version mismatch after a deploy | Fix the cause, then `rerun <id> -e <event-id>` from before the failed step. For non-determinism, run `review-workflow-determinism` |
 | `SUSPENDED` unexpectedly | `history` for the suspend event and its reason | Someone or something called suspend | `resume` once the reason is understood |
@@ -114,9 +115,11 @@ Sidecar logs carry the instance ID, so filter on it:
 ```shell
 # Kubernetes
 kubectl logs <pod> -c daprd -n <namespace> --since=1h | grep <instance-id>
-# Scheduler (Kubernetes)
-kubectl logs -n dapr-system -l app=dapr-scheduler-server --since=1h --prefix
+# Scheduler (Kubernetes): which sidecars connected, and with which actor types
+kubectl logs -n dapr-system -l app=dapr-scheduler-server --since=1h --prefix | grep 'Sidecar connected: <namespace>/<app-id>'
 ```
+
+A healthy workflow app's Scheduler connection lists `dapr.internal.<namespace>.<app-id>.workflow` and `.activity` in its `actorTypes`. If the app's line is missing or has no workflow types, the Scheduler has nowhere to deliver that app's timers and reminders.
 
 On a local `dapr run`, the sidecar log is interleaved with the app output. Search that output for the instance ID.
 

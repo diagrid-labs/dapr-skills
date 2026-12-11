@@ -39,7 +39,7 @@ You MUST follow these phases in order.
 ## Find the target
 
 - **Local**: run `dapr list`. Each row is a running sidecar with its app ID. `dapr workflow` connects to the sidecar of the app ID you give it. Reading (`list`, `history`) needs only the sidecar; anything that changes an instance also needs the app's workflow worker connected, and fails with `no workflow worker is connected` otherwise.
-- **Kubernetes**: run `dapr list -k -n <namespace>` (or `dapr list -k -A` for every namespace). Every `dapr workflow` and `dapr scheduler` command then takes `-k -n <namespace>`. If the Dapr control plane is not in `dapr-system`, also pass `--scheduler-namespace <namespace>` to `dapr scheduler` commands and to `dapr workflow purge --force`.
+- **Kubernetes**: run `dapr list -k --namespace <namespace>` (or `dapr list -k -A` for every namespace). `dapr list` has no `-n` shorthand; `dapr workflow` and `dapr scheduler` do, and every one of those commands then takes `-k -n <namespace>`. With several replicas `dapr list` prints one row per pod. If the Dapr control plane is not in `dapr-system`, also pass `--scheduler-namespace <namespace>` to `dapr scheduler` commands and to `dapr workflow purge --force`.
 - The app ID is the one whose sidecar hosts the workflow (the app that registered it). With several replicas, the CLI connects to the first pod it finds for that app ID; that is fine for reading, because every replica reads the same state store.
 
 ## Triage
