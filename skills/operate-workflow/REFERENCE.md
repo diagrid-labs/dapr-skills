@@ -7,6 +7,7 @@ Commands and flags are from Dapr CLI 1.19.1. Runtime behaviour is from Dapr 1.19
 - [How the CLI reaches workflow state](#how-the-cli-reaches-workflow-state)
 - [`dapr workflow` commands](#dapr-workflow-commands)
 - [`dapr scheduler` commands](#dapr-scheduler-commands)
+- [Consequences](#consequences)
 - [Reading a history](#reading-a-history)
 - [Reading the Scheduler rows](#reading-the-scheduler-rows)
 - [Symptoms](#symptoms)
@@ -58,6 +59,22 @@ Entry names:
 - `workflow/<app-id>/<instance-id>/<reminder-name>`: a reminder that wakes a workflow instance.
 - `activity/<app-id>/<activity-id>`: a reminder that runs an activity.
 - `app/<app-id>/<job-name>` and `actor/<type>/<id>/<reminder-name>`: Jobs API jobs and ordinary actor reminders.
+
+## Consequences
+
+Tell the user the consequence with the command, before they confirm.
+
+| Command | Consequence |
+|---|---|
+| `suspend` / `resume` | Reversible. History is kept. |
+| `raise-event` | Not idempotent: raising it twice delivers two events, and a workflow that waits twice consumes both. |
+| `rerun` | Starts a **new** instance from the old history up to `-e`; the original is untouched and keeps its ID. The re-executed steps run for real, so their side effects happen again. |
+| `run` | Starts a new instance. With an `-i` that belongs to a completed instance, that instance restarts unless the runtime enforces unique instance IDs. |
+| `terminate` | Cannot be resumed. History is kept, and the instance can still be rerun. |
+| `purge` | Irreversible, and it deletes the history you are diagnosing from. Save `dapr workflow history <instance-id> -o json` first if the record may be needed. |
+| `purge --force` | Irreversible and outside the state machine; can leave state corrupt. Only when nothing is processing the instance. |
+| `scheduler delete` / `delete-all` | Irreversible. A deleted reminder is never re-created, so a running instance that needed it stays stuck. Export first. |
+| `scheduler import` | Writes every job in the file back, including any that were deleted or have fired since the export. |
 
 ## Reading a history
 
