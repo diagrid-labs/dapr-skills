@@ -1,6 +1,6 @@
 ---
 name: operate-workflow
-description: Troubleshoots and operates Dapr Workflow runs on local or Kubernetes Dapr with the Dapr CLI, and changes nothing until you confirm. Use for "why is my workflow stuck" or "find failed workflows". For Diagrid use the diagrid plugin.
+description: Troubleshoots and operates Dapr Workflow runs on local or Kubernetes Dapr with the Dapr CLI, and changes nothing until you confirm. Use for "why is my workflow stuck" or "find failed workflows".
 allowed-tools:
   - Read
   - Grep
