@@ -34,7 +34,7 @@ You MUST follow these phases in order.
 
 ## Prerequisites
 
-- Read [`../dapr-shared/prereq-check-dapr-cli.md`](../dapr-shared/prereq-check-dapr-cli.md) and follow it. Listing instances without a state store connection string needs a **1.17 or newer runtime**; on 1.16 `dapr workflow list` needs `--connection-string` and `--table-name` for the actor state store.
+- Read [`../dapr-shared/prereq-check-dapr-cli.md`](../dapr-shared/prereq-check-dapr-cli.md) and follow it.
 - For Kubernetes: `kubectl` pointing at the right cluster. Run `kubectl config current-context` and tell the user which context you will use before any `-k` command. `dapr workflow` and `dapr scheduler` take no `--context` flag: they always use the current context. If it is the wrong cluster, ask the user to switch; do not switch it yourself.
 - Kubernetes permissions: list pods and create port-forwards in the app namespace (`dapr workflow`), and the same in the Scheduler namespace, `dapr-system` by default (`dapr scheduler`).
 

@@ -118,7 +118,7 @@ Run `add-pubsub-dotnet`, `add-pubsub-python` or `add-pubsub-java` on an existing
 
 **Troubleshoot or operate running workflows:**
 
-Run `operate-workflow` against a running Dapr installation, local (`dapr run`) or Kubernetes. It lists instances, reads their history, the Scheduler reminders that will wake them and the sidecar logs, then names the cause and proposes the CLI commands that fix it. It runs a command that changes state (terminate, rerun, raise-event, purge, Scheduler deletes) only after the user confirms that command, and never edits application code. It needs the Dapr CLI 1.18+ and a 1.17+ runtime, plus `kubectl` for Kubernetes.
+Run `operate-workflow` against a running Dapr installation, local (`dapr run`) or Kubernetes. It lists instances, reads their history, the Scheduler reminders that will wake them and the sidecar logs, then names the cause and proposes the CLI commands that fix it. It runs a command that changes state (terminate, rerun, raise-event, purge, Scheduler deletes) only after the user confirms that command, and never edits application code. It needs the Dapr CLI 1.18+, plus `kubectl` for Kubernetes.
 
 **Review an existing agent application** (run any combination, in any order):
 
