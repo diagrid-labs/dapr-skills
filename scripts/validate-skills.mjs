@@ -32,6 +32,7 @@ import {
   checkDeclaredTools,
   checkReviewCrossLinks,
   checkNoOrphanedShared,
+  checkClaudeMdImports,
 } from './lib/authoring-validation.mjs';
 import {
   checkFrontmatterKeys,
@@ -101,6 +102,7 @@ report('authoring: create skills verify their output', checkVerifyRuns(skillsDir
 report('authoring: create skills declare Write and Edit', checkDeclaredTools(skillsDir));
 report('authoring: create skills point at their review skills', checkReviewCrossLinks(skillsDir));
 report('authoring: shared reference files are linked', checkNoOrphanedShared(skillsDir));
+report('authoring: CLAUDE.md imports AGENTS.md and does not duplicate it', checkClaudeMdImports(repoRoot));
 
 if (!skipInstall) {
   const tmp = mkdtempSync(join(tmpdir(), 'skills-install-'));

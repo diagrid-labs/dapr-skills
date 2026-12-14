@@ -183,3 +183,87 @@ export function checkNoOrphanedShared(skillsDir) {
   }
   return failures;
 }
+
+/**
+ * The largest CLAUDE.md that can still be a preface rather than a second copy
+ * of the shared body. Blank lines at the end do not count.
+ */
+export const MAX_CLAUDE_MD_LINES = 30;
+
+/** Lines outside fenced code blocks. A fence is a line starting with ```. */
+function unfenced(text) {
+  const lines = text.split(/\r?\n/);
+  const kept = [];
+  let inFence = false;
+  for (const line of lines) {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (!inFence) kept.push(line);
+  }
+  return kept;
+}
+
+/** A heading's text without its leading `#` run, or null when the line is not a heading. */
+function headingText(line) {
+  const m = /^\s*#{1,6}\s+(.*?)\s*$/.exec(line);
+  return m ? m[1] : null;
+}
+
+/**
+ * Check — CLAUDE.md is a Claude-specific preface that imports AGENTS.md, not a
+ * second copy of it.
+ *
+ * The two files were near-duplicates once, and nothing compared them: a change
+ * landed in one and not the other until AGENTS.md stated a front-matter rule the
+ * validator contradicted and CLAUDE.md had never heard of create-diagram. With
+ * the shared body in one file there is nothing to drift, and this check is what
+ * keeps it that way. Returns an array of failure strings.
+ */
+export function checkClaudeMdImports(repoRoot) {
+  const failures = [];
+  const claudeFile = join(repoRoot, 'CLAUDE.md');
+  const agentsFile = join(repoRoot, 'AGENTS.md');
+
+  if (!existsSync(agentsFile)) {
+    failures.push('AGENTS.md -> missing; it holds the shared body CLAUDE.md imports');
+  }
+  if (!existsSync(claudeFile)) {
+    failures.push('CLAUDE.md -> missing; Claude Code needs it to import AGENTS.md and to carry the plugin links');
+    return failures;
+  }
+  if (failures.length > 0) return failures;
+
+  const claudeText = readFileSync(claudeFile, 'utf8');
+  const claudeLines = unfenced(claudeText);
+
+  if (!claudeLines.some((line) => line.trim() === '@AGENTS.md')) {
+    failures.push('CLAUDE.md -> no `@AGENTS.md` line outside a code fence; the shared body is not imported');
+  }
+
+  // The cap is on the file as a person sees it, so it counts every line. Fenced
+  // text is excluded from the import and heading checks above, never from this:
+  // a body pasted back inside a fence is still a body.
+  const counted = claudeText.split(/\r?\n/);
+  while (counted.length > 0 && counted[counted.length - 1].trim() === '') counted.pop();
+  if (counted.length > MAX_CLAUDE_MD_LINES) {
+    failures.push(
+      `CLAUDE.md -> ${counted.length} lines, over the ${MAX_CLAUDE_MD_LINES}-line cap; it should be a preface, not a copy of the body`,
+    );
+  }
+
+  const agentsHeadings = new Set(
+    unfenced(readFileSync(agentsFile, 'utf8'))
+      .map(headingText)
+      .filter((h) => h !== null),
+  );
+  for (const line of claudeLines) {
+    const heading = headingText(line);
+    if (heading !== null && agentsHeadings.has(heading)) {
+      failures.push(`CLAUDE.md -> heading "${heading}" also appears in AGENTS.md; the shared body belongs in one file`);
+    }
+  }
+
+  return failures;
+}
