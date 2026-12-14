@@ -235,13 +235,17 @@ export function checkClaudeMdImports(repoRoot) {
   }
   if (failures.length > 0) return failures;
 
-  const claudeLines = unfenced(readFileSync(claudeFile, 'utf8'));
+  const claudeText = readFileSync(claudeFile, 'utf8');
+  const claudeLines = unfenced(claudeText);
 
   if (!claudeLines.some((line) => line.trim() === '@AGENTS.md')) {
     failures.push('CLAUDE.md -> no `@AGENTS.md` line outside a code fence; the shared body is not imported');
   }
 
-  const counted = [...claudeLines];
+  // The cap is on the file as a person sees it, so it counts every line. Fenced
+  // text is excluded from the import and heading checks above, never from this:
+  // a body pasted back inside a fence is still a body.
+  const counted = claudeText.split(/\r?\n/);
   while (counted.length > 0 && counted[counted.length - 1].trim() === '') counted.pop();
   if (counted.length > MAX_CLAUDE_MD_LINES) {
     failures.push(

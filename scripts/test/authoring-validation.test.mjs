@@ -322,3 +322,18 @@ test('checkClaudeMdImports reports a missing CLAUDE.md without throwing', (t) =>
   assert.equal(failures.length, 1);
   assert.match(failures[0], /CLAUDE\.md/);
 });
+
+test('checkClaudeMdImports counts fenced lines against the cap', (t) => {
+  const fencedPaste = `${thinClaudeMd}\n\`\`\`text\n${'paste\n'.repeat(40)}\`\`\`\n`;
+  const dir = fixture({ 'AGENTS.md': agentsMd, 'CLAUDE.md': fencedPaste });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.match(checkClaudeMdImports(dir)[0], /52 lines, over the 30-line cap/);
+});
+
+test('checkClaudeMdImports reports a missing AGENTS.md without throwing', (t) => {
+  const dir = fixture({ 'CLAUDE.md': thinClaudeMd });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const failures = checkClaudeMdImports(dir);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /AGENTS\.md -> missing/);
+});
