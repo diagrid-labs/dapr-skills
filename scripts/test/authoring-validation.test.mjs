@@ -13,6 +13,8 @@ import {
   reviewFamily,
   checkReviewCrossLinks,
   checkNoOrphanedShared,
+  checkClaudeMdImports,
+  MAX_CLAUDE_MD_LINES,
 } from '../lib/authoring-validation.mjs';
 
 function fixture(files) {
@@ -258,4 +260,65 @@ test('checkNoOrphanedShared ignores a repo with no references folder', (t) => {
   const dir = fixture({ 'create-x/SKILL.md': '# x\n' });
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   assert.deepEqual(checkNoOrphanedShared(dir), []);
+});
+
+const agentsMd = '# AGENTS.md\n\nBody.\n\n## Usage\n\nHow.\n\n## Guidelines for skill files\n\nRules.\n';
+const thinClaudeMd = '# CLAUDE.md\n\nClaude Code\u2019s view.\n\n@AGENTS.md\n\n## Claude Code specifics\n\n- C# LSP\n';
+
+test('checkClaudeMdImports passes on a thin importing CLAUDE.md', (t) => {
+  const dir = fixture({ 'AGENTS.md': agentsMd, 'CLAUDE.md': thinClaudeMd });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(checkClaudeMdImports(dir), []);
+});
+
+test('checkClaudeMdImports tolerates CRLF', (t) => {
+  const dir = fixture({
+    'AGENTS.md': agentsMd.replace(/\n/g, '\r\n'),
+    'CLAUDE.md': thinClaudeMd.replace(/\n/g, '\r\n'),
+  });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(checkClaudeMdImports(dir), []);
+});
+
+test('checkClaudeMdImports fails when the import is missing', (t) => {
+  const dir = fixture({ 'AGENTS.md': agentsMd, 'CLAUDE.md': '# CLAUDE.md\n\nNo import here.\n' });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const failures = checkClaudeMdImports(dir);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /@AGENTS\.md/);
+});
+
+test('checkClaudeMdImports does not accept a fenced @AGENTS.md', (t) => {
+  const fenced = '# CLAUDE.md\n\n```markdown\n@AGENTS.md\n```\n';
+  const dir = fixture({ 'AGENTS.md': agentsMd, 'CLAUDE.md': fenced });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.match(checkClaudeMdImports(dir)[0], /@AGENTS\.md/);
+});
+
+test('checkClaudeMdImports fails a shared heading, ignoring depth', (t) => {
+  const fat = `${thinClaudeMd}\n### Usage\n\nduplicated\n`;
+  const dir = fixture({ 'AGENTS.md': agentsMd, 'CLAUDE.md': fat });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.match(checkClaudeMdImports(dir)[0], /Usage/);
+});
+
+test('checkClaudeMdImports fails a CLAUDE.md over the line cap', (t) => {
+  const long = `${thinClaudeMd}${'\nfiller'.repeat(MAX_CLAUDE_MD_LINES)}\n`;
+  const dir = fixture({ 'AGENTS.md': agentsMd, 'CLAUDE.md': long });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.match(checkClaudeMdImports(dir)[0], new RegExp(String(MAX_CLAUDE_MD_LINES)));
+});
+
+test('checkClaudeMdImports ignores trailing blank lines against the cap', (t) => {
+  const dir = fixture({ 'AGENTS.md': agentsMd, 'CLAUDE.md': `${thinClaudeMd}\n\n\n\n` });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(checkClaudeMdImports(dir), []);
+});
+
+test('checkClaudeMdImports reports a missing CLAUDE.md without throwing', (t) => {
+  const dir = fixture({ 'AGENTS.md': agentsMd });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const failures = checkClaudeMdImports(dir);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /CLAUDE\.md/);
 });
