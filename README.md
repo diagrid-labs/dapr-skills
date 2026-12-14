@@ -10,6 +10,7 @@ This repository contains skill definitions that can be used with Claude Code, Gi
 - Migration skill: `migrate-workflow-typescript` — analyzes an **existing** TypeScript/Node.js application (not a scaffold), proposes a Dapr building-block mapping for approval, and applies confirmed changes incrementally with verification between each.
 - Add skills: `add-workflow-dotnet`, `add-workflow-java` — add Dapr Workflow to an **existing** project (ASP.NET Core, plain or Aspire, or a Spring Boot 4.0 Maven app for Java) after you approve a plan, with targeted edits and a build after each step.
 - Review skills: `review-workflow-determinism`, `review-workflow-activity`, `review-workflow-management` — audit an existing .NET, Python or Java project.
+- Operate skill: `operate-workflow` — troubleshoot stuck or failed runs on a running local or Kubernetes Dapr installation with the Dapr CLI (`dapr workflow`, `dapr scheduler`), and terminate, rerun, raise events or purge after you confirm.
 
 ### Agent skills
 
@@ -120,7 +121,7 @@ npx skills update
 To remove the skills, run `npx skills remove` and select the Dapr skills in the interactive list, or remove them by name (add `-g` if you installed them with `-g`):
 
 ```shell
-npx skills remove add-pubsub-dotnet add-pubsub-java add-pubsub-python add-workflow-dotnet add-workflow-java check-prereq-agent-dotnet check-prereq-agent-python check-prereq-aspire check-prereq-dotnet check-prereq-java check-prereq-python create-agent-dotnet create-agent-python create-diagram create-pubsub-dotnet create-pubsub-java create-pubsub-python create-workflow-aspire create-workflow-dotnet create-workflow-from-diagram create-workflow-java create-workflow-python create-workflow-typescript dapr-shared migrate-workflow-typescript review-agent-memory review-agent-observability review-agent-orchestration review-agent-tools review-pubsub-components review-pubsub-publishing review-pubsub-subscriptions review-workflow-activity review-workflow-determinism review-workflow-management -y
+npx skills remove add-pubsub-dotnet add-pubsub-java add-pubsub-python add-workflow-dotnet add-workflow-java check-prereq-agent-dotnet check-prereq-agent-python check-prereq-aspire check-prereq-dotnet check-prereq-java check-prereq-python create-agent-dotnet create-agent-python create-diagram create-pubsub-dotnet create-pubsub-java create-pubsub-python create-workflow-aspire create-workflow-dotnet create-workflow-from-diagram create-workflow-java create-workflow-python create-workflow-typescript dapr-shared migrate-workflow-typescript operate-workflow review-agent-memory review-agent-observability review-agent-orchestration review-agent-tools review-pubsub-components review-pubsub-publishing review-pubsub-subscriptions review-workflow-activity review-workflow-determinism review-workflow-management -y
 ```
 
 Do not use `npx skills remove --skill "*"`: it removes **every** installed skill, including skills from other sources.
@@ -251,6 +252,12 @@ All three reuse a domain type the project already has when one fits, and ask for
 | `review-workflow-determinism` | "review workflow for determinism" |
 | `review-workflow-activity` | "review workflow activities" |
 | `review-workflow-management` | "review workflow management endpoints" |
+
+### Operate running workflows
+
+| Skill | Example prompt |
+| --- | --- |
+| `operate-workflow` | "why is workflow order-123 stuck in my cluster" |
 
 ### Create an agent
 

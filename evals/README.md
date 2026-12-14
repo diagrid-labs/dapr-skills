@@ -57,6 +57,7 @@ Notes:
 - `create-pubsub-*` and `add-pubsub-*` have four evals each (one per subscription type plus an edge case); `add-pubsub-java` adds two more (Spring Security, Spring Boot 3 stop).
 - The `review-pubsub-*` fixtures contain deliberate violations marked `SEED <rule id>`; the `clean-*` fixtures must produce no critical or warning findings.
 - The .NET `add-pubsub-dotnet` fixtures build; `inventory-service` is used for a hash check.
+- `operate-workflow` evals test behaviour, not failure scenarios: asking before acting, attributing findings, not treating an empty result as proof, not retrying a permanent refusal. The command output in each prompt was captured from Dapr 1.19.3 (self-hosted and on kind) on 2026-12-11, with ages edited and columns trimmed to fit the prompt, so the evals need no running Dapr.
 - Scaffolding and prerequisite evals need the prerequisites from the main [README](../README.md) (.NET 10, Python/uv, Node.js, Dapr CLI, Docker). Agent evals that run the generated app also need an LLM provider key.
 
 ## Triggering check
