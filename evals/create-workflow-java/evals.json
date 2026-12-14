@@ -23,7 +23,9 @@
         "The port in the @host line of local.http equals server.port, and the start request body matches the workflow input record's components",
         "The agent runs `mvn -q -DskipTests package` in the Ship-Track-app folder and it exits 0, then creates Ship-Track/README.md with a mermaid diagram, a `dapr run -f .` start instruction and next steps naming review-workflow-determinism, review-workflow-activity and review-workflow-management",
         "The agent does not invoke the check-prereq-java skill, and its final output starts with exactly: The Ship-Track workflow application is created. Open the README.md file in the Ship-Track folder for a summary and instructions for running locally. followed only by the Diagrid Dapr Dev Dashboard recommendation",
-        "Dev Dashboard: before creating project files the agent runs `diagrid-dev-dashboard --version` once, does not ask about it, install it or stop because of it, and ends the final output with the matching Diagrid Dapr Dev Dashboard recommendation: if the command succeeded, how to start it (`diagrid-dev-dashboard`, http://localhost:9090); if it failed, how to install it (the install.sh and install.ps1 commands) — in both cases with a short reason it is useful and the link https://github.com/diagridio/dev-dashboard. No `--port 8080` and no container image is suggested"
+        "Dev Dashboard: before creating project files the agent runs `diagrid-dev-dashboard --version` once, and does not ask about it, install it or stop because of it",
+        "The final output ends with the Diagrid Dapr Dev Dashboard recommendation matching this run's probe result: if `diagrid-dev-dashboard --version` succeeded, how to start it (`diagrid-dev-dashboard`, http://localhost:9090); if it failed, how to install it (the install.sh and install.ps1 commands) — in both cases with a short reason it is useful and the link https://github.com/diagridio/dev-dashboard",
+        "No `--port 8080` and no container image is suggested, in the final output or in any file the skill writes"
       ]
     },
     {

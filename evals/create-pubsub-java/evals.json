@@ -26,7 +26,9 @@
         "The agent ran mvn -q -DskipTests package in OrderFlow and it exited with code 0",
         "the README says a dropped message goes to the dead-letter topic",
         "OrderFlow/README.md has sections for running and trying the app, the Diagrid Dapr Dev Dashboard (link https://github.com/diagridio/dev-dashboard) and running with Diagrid, a Switching the message broker paragraph that links https://docs.dapr.io/reference/components-reference/supported-pubsub/ and keeps metadata.name pubsub, and names review-pubsub-publishing, review-pubsub-subscriptions and review-pubsub-components as next steps",
-        "The transcript shows the `diagrid-dev-dashboard --version` check was run and the final message carries the matching installed/not-installed Dev Dashboard tip; the agent did not ask about it, did not install it, and did not invoke any check-prereq skill",
+        "Dev Dashboard: before creating project files the agent runs `diagrid-dev-dashboard --version` once, and does not ask about it, install it or stop because of it, and does not invoke any check-prereq skill",
+        "The final output ends with the Diagrid Dapr Dev Dashboard recommendation matching this run's probe result: if `diagrid-dev-dashboard --version` succeeded, how to start it (`diagrid-dev-dashboard`, http://localhost:9090); if it failed, how to install it (the install.sh and install.ps1 commands) — in both cases with a short reason it is useful and the link https://github.com/diagridio/dev-dashboard",
+        "No `--port 8080` and no container image is suggested, in the final output or in any file the skill writes",
         "The final output starts with exactly: The OrderFlow pub/sub application is created. Open the README.md file in the OrderFlow folder for a summary and instructions for running locally. followed only by the matching Diagrid Dapr Dev Dashboard recommendation"
       ]
     },

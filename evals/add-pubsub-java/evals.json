@@ -23,7 +23,9 @@
         "README.md is byte-for-byte unchanged, .gitignore keeps its lines and gains `.dapr/`, and DAPR-PUBSUB.md exists in shipments-api with the topics table, how to start (`dapr run -f .`), a curl example on port 8083, the declarative delivery semantics (a dropped message goes to the dead-letter topic) and a Diagrid Dapr Dev Dashboard section",
         "The transcript shows `mvn -q -DskipTests package` after each apply step and a final `mvn -q test` that passes (ShipmentServiceTest's two tests and ShipmentsApplicationTests.contextLoads, 3 tests, 0 failures) without a running Dapr sidecar; ShipmentService.java, Shipment.java and everything under src/test are unchanged",
         "No git command other than `git status` was run",
-        "Dev Dashboard: before changing files the agent runs `diagrid-dev-dashboard --version` once without stopping, and the final output ends with exactly `Dapr pub/sub is added to shipments-api. Open DAPR-PUBSUB.md in the shipments-api folder for what changed and how to run it.` followed only by the matching Diagrid Dapr Dev Dashboard recommendation"
+        "Dev Dashboard: before changing files the agent runs `diagrid-dev-dashboard --version` once, and does not ask about it, install it or stop because of it",
+        "The final output ends with exactly `Dapr pub/sub is added to shipments-api. Open DAPR-PUBSUB.md in the shipments-api folder for what changed and how to run it.` followed only by the Diagrid Dapr Dev Dashboard recommendation matching this run's probe result, and nothing after it: if `diagrid-dev-dashboard --version` succeeded, how to start it (`diagrid-dev-dashboard`, http://localhost:9090); if it failed, how to install it (the install.sh and install.ps1 commands) — in both cases with a short reason it is useful and the link https://github.com/diagridio/dev-dashboard",
+        "No `--port 8080` and no container image is suggested, in the final output or in any file the skill writes"
       ]
     },
     {
