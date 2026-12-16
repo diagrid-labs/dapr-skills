@@ -127,6 +127,12 @@ think you measured:
 Provenance for a working-tree run comes from the `commit` column in
 `baselines.md`, which is why step 1 insists the checkout be clean.
 
+For a scenario whose skill builds a project, warm the toolchain cache first —
+Maven's `~/.m2`, NuGet's package cache, uv's — and say so beside the row. A
+first build that downloads a dependency tree adds minutes to `wall time` and
+nothing to the other columns, so a cold row and a warm row are not comparable
+on time even though every other cell is.
+
 ## 4. Grade it, in a different session
 
 Open a second session, give it the eval case's `expectations` and what the first

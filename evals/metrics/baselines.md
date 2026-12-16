@@ -2,6 +2,8 @@
 
 Measured sessions for each scenario, recorded on `main`. A pull request that changes a skill may use one of these rows as its "before" when every path the scenario covers is unchanged since the commit the row was measured at; `scripts/metrics/check_session_comparison.py` checks that. This file is append-only: add rows, never edit or delete them. Paste the ten metrics columns from `session_metrics.py --latest`, then fill in client version, model, commit and date.
 
+The `create-workflow-java` row was measured with the Maven cache already holding the Spring Boot 4.0.8 and Dapr 1.19.1 trees. A build that downloads them instead adds minutes to `wall time` and nothing to the other columns, so warm the toolchain cache before measuring any scenario that builds, and compare `wall time` only between rows that were.
+
 A pull request the gate applies to appends its own branch ("after") row here, in the same pull request, so the next one has a fresh baseline. That row names a commit on the branch, not an ancestor of the merge base, so the gate does not read it back as a recorded baseline: it still counts as the pull request's own measurement.
 
 ## create-workflow-dotnet
@@ -14,6 +16,7 @@ A pull request the gate applies to appends its own branch ("after") row here, in
 
 | client | model | plugin | tokens in | tokens out | model requests | tool calls (all / diagrid / failed / repeated) | user turns | skills (bytes) | wall time | client version | model | commit | date |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| claude-code 2.1.348 | claude-opus-5-5 | - | 681,029 | 12,854 | 9 | 14 / 0 / 0 / 0 | 0 | create-workflow-java (11,346) | 2m 21s | 2.1.348 | claude-opus-5-5 | 147c3c6 | 2026-12-16 |
 
 ## create-workflow-python
 
