@@ -6,8 +6,9 @@ a longer skill. The evals grade correctness only, so the PR description must car
 two rows from scripts/metrics/session_metrics.py, one measured on main and one on
 the branch, for the scenario the change affects. Scenarios live in
 evals/metrics/scenarios/*.json; each row goes under a '### Scenario: <id>' heading
-in the description. This gate only checks that the rows are there and under the
-right scenario. A reviewer judges the numbers.
+in the description. A scenario with a recorded baseline in evals/metrics/baselines.md needs
+only the branch row, when nothing the scenario covers has changed since the baseline's commit. This
+gate only checks that the rows are there and under the right scenario. A reviewer judges the numbers.
 
 Run: PR_BODY="..." python3 scripts/metrics/check_session_comparison.py [base-ref]
 """
@@ -20,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -29,6 +31,13 @@ REPO = Path(__file__).resolve().parent.parent.parent
 GATED_PREFIXES = ("skills/",)
 ROWS_NEEDED = 2
 SCENARIO_DIR = Path("evals") / "metrics" / "scenarios"
+BASELINES = Path("evals") / "metrics" / "baselines.md"
+# The cells a baselines.md row has after the ported COLUMNS.
+BASELINE_EXTRA = ["client version", "model", "commit", "date"]
+SCENARIO_ID = re.compile(r"[a-z0-9][a-z0-9-]*")
+COMMIT = re.compile(r"[0-9a-fA-F]{7,40}")
+# '## create-workflow-java' in baselines.md. strip() and \s*$ keep a CRLF carriage return off the id.
+BASELINE_HEADING = re.compile(r"^##\s+(.*?)\s*$")
 
 # '### Scenario: create-workflow-java', at any heading level. A CRLF body must leave no '\r' on
 # the id, and three things each guarantee it: splitlines() cuts the line, strip() trims it, and
@@ -92,6 +101,122 @@ def load_scenarios(root: Path) -> dict[str, dict]:
     return found
 
 
+def baseline_rows(path: Path) -> dict[str, dict]:
+    """Recorded baseline rows from evals/metrics/baselines.md: row text to {"scenario", "commit"}.
+
+    A baselines.md row is a ported row (COLUMNS) plus BASELINE_EXTRA cells. The key is its first
+    len(COLUMNS) cells, normalized the way metrics_rows normalizes a pasted row, so a row copied
+    from a PR description looks up directly. Rows sit under '## <scenario-id>' headings.
+
+    A missing file is no baselines. A file that exists but cannot be trusted raises ScenarioError,
+    naming it: unreadable or not UTF-8, a row of a known client without exactly
+    len(COLUMNS) + len(BASELINE_EXTRA) cells, a row with no heading above it, or a commit cell
+    that is not 7 to 40 hex digits. Tolerated, because they cannot make a row count wrongly:
+    prose, rows from an unknown client, and headings for scenarios that no longer exist.
+    A row recorded twice under one scenario keeps the later commit. A row text found under two
+    scenarios is ambiguous: it is kept as {"scenario": None, "commit": ""}, which no scenario's
+    baseline lookup matches, but which still marks the text as a recorded row and so never an "after".
+
+    Also raised, so a hand-appended row cannot vanish silently: a row of the right width whose first
+    cell is not a known client, and a row under a heading that is not a plain scenario id.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        raise ScenarioError(f"{path.name}: cannot read it ({exc})") from exc
+    found: dict[str, dict] = {}
+    ambiguous: set[str] = set()
+    current = None
+    for number, line in enumerate(text.splitlines(), start=1):
+        line = line.strip()
+        heading = BASELINE_HEADING.match(line)
+        if heading:
+            current = heading.group(1).lower() or None
+            continue
+        if re.match(r"^#{1,2}(\s|$)", line):
+            current = None
+            continue
+        if not (line.startswith("|") and line.endswith("|")):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        where = f"{path.name} line {number}"
+        client = (cells[0].split(maxsplit=1) or [""])[0]
+        width = len(COLUMNS) + len(BASELINE_EXTRA)
+        if client not in ROW_CLIENTS:
+            # The header and divider rows are not data. A full-width row under a scenario heading
+            # whose client is unknown is a typo in a hand-appended row, which would otherwise vanish.
+            if current is not None and len(cells) == width and cells[0] != COLUMNS[0] and not (cells[0] and set(cells[0]) <= set("-: ")):
+                raise ScenarioError(f"{where}: the client cell {cells[0]!r} is not a known client ({', '.join(sorted(ROW_CLIENTS))})")
+            continue
+        if len(cells) != len(COLUMNS) + len(BASELINE_EXTRA):
+            raise ScenarioError(
+                f"{where}: a baseline row needs {len(COLUMNS) + len(BASELINE_EXTRA)} cells "
+                f"({len(COLUMNS)} metrics, then {', '.join(BASELINE_EXTRA)}), found {len(cells)}"
+            )
+        if current is None:
+            raise ScenarioError(f"{where}: a baseline row needs a '## <scenario-id>' heading above it")
+        if not SCENARIO_ID.fullmatch(current):
+            raise ScenarioError(f"{where}: the heading {current!r} is not a plain scenario id, so its rows would match no scenario")
+        commit = cells[len(COLUMNS) + BASELINE_EXTRA.index("commit")]
+        if not COMMIT.fullmatch(commit):
+            raise ScenarioError(f"{where}: the commit cell must be 7 to 40 hex digits, found {commit!r}")
+        key = " | ".join(cells[: len(COLUMNS)])
+        if key in found and found[key]["scenario"] != current:
+            ambiguous.add(key)
+        found[key] = {"scenario": current, "commit": commit}
+    return {k: ({"scenario": None, "commit": ""} if k in ambiguous else v) for k, v in found.items()}
+
+
+def make_unchanged_since(merge_base: str, run=None) -> Callable[[str, dict], bool | str]:
+    """The unchanged_since the gate passes to verdict, bound to this PR's merge base.
+
+    unchanged_since(commit, scenario) takes the scenario's whole record and answers True only when
+    the commit is an ancestor of the merge base and none of the scenario's `covers` patterns,
+    as git :(glob) pathspecs, differs between that commit and the merge base. covers is what makes
+    a PR need a scenario's rows, so it is also what makes a baseline stale. Anything else returns
+    a reason string (never True), including git failing, timing out, rejecting a pathspec or not
+    running: a baseline that cannot be proven current is not current.
+    run(args) returns (exit code, stdout) and is injected so tests need no repository.
+
+    :(glob) is not fnmatch: there '*' does not cross '/', here (and in required_scenarios) it does.
+    """
+    run = run or _run_git
+
+    def unchanged_since(commit: str, scenario: dict) -> bool | str:
+        covers = scenario.get("covers")
+        if not COMMIT.fullmatch(commit):
+            return f"commit {commit!r} is not a commit hash"
+        if not isinstance(covers, list) or not covers or not all(isinstance(c, str) and c for c in covers):
+            return "the scenario lists no covers patterns to compare"
+        try:
+            # Exit 0 is an ancestor, 1 is not, anything else is an error: only 0 will do.
+            code, _ = run(["merge-base", "--is-ancestor", commit, merge_base])
+            if code == 1:
+                return "its commit is not an ancestor of the merge base (a branch cut from an older main, or a force-push)"
+            if code != 0:
+                return f"git could not check its commit (exit {code}); a shallow clone lacks it, so fetch full history"
+            # --no-renames, so a file moved out of a covered path still lists its old path.
+            code, out = run(["diff", "--name-only", "--no-renames", commit, merge_base, "--", *(f":(glob){c}" for c in covers)])
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            return f"git failed ({type(exc).__name__})"
+        if code != 0:
+            return f"git could not compare the covered paths (exit {code})"
+        changed = out.split()
+        if changed:
+            more = f" and {len(changed) - 3} more" if len(changed) > 3 else ""
+            return f"files this scenario covers changed since its commit: {', '.join(changed[:3])}{more}"
+        return True
+
+    return unchanged_since
+
+
+def _run_git(args: list[str]) -> tuple[int, str]:
+    done = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, errors="replace", timeout=60)
+    return done.returncode, done.stdout
+
+
 def required_scenarios(paths: list[str], scenarios: dict[str, dict]) -> dict[str, set[str]]:
     """For each gated changed path, the scenarios whose rows would satisfy it: any one will do.
 
@@ -147,17 +272,27 @@ def rows_by_scenario(body: str) -> dict[str, list[str]]:
     return {sid: list(dict.fromkeys(r for r in rows if len(owners[r]) == 1)) for sid, rows in sections.items()}
 
 
-def verdict(paths: list[str], body: str, scenarios: dict[str, dict] | None = None) -> str | None:
+def verdict(
+    paths: list[str],
+    body: str,
+    scenarios: dict[str, dict] | None = None,
+    baselines: dict[str, dict] | None = None,
+    unchanged_since: Callable[[str, dict], bool | str] | None = None,
+) -> str | None:
     """None when the PR passes, else why it fails.
 
     With scenarios, every gated path must be covered by a scenario that has ROWS_NEEDED
     distinct rows under its heading. Without them, ROWS_NEEDED distinct rows anywhere do.
+    baselines (from baseline_rows) and unchanged_since(commit, scenario record) -> True, or False
+    or a reason string when refused, let one row
+    under the heading stand with a recorded baseline for the same scenario, see scenario_verdict.
+    Both are ignored without scenarios.
     """
     touched = touches_gated(paths)
     if not touched:
         return None
     if scenarios is not None:
-        return scenario_verdict(paths, body, scenarios)
+        return scenario_verdict(paths, body, scenarios, baselines, unchanged_since)
     # Identical rows count once: the same row pasted twice is not a before and after.
     found = len(set(metrics_rows(body)))
     if found >= ROWS_NEEDED:
@@ -172,7 +307,34 @@ def verdict(paths: list[str], body: str, scenarios: dict[str, dict] | None = Non
     )
 
 
-def scenario_verdict(paths: list[str], body: str, scenarios: dict[str, dict]) -> str | None:
+def current_baseline(sid: str, scenarios: dict[str, dict], baselines, unchanged_since) -> tuple[bool, list[str]]:
+    """Whether a recorded baseline for scenario sid, and no other scenario, is provably current, and
+    why each one that is not was refused.
+
+    Current means unchanged_since(its commit, the scenario's record) is True; any other answer
+    (False or a reason string) refuses it. Without unchanged_since nothing can be proven.
+    """
+    mine = {b["commit"] for b in (baselines or {}).values() if b["scenario"] == sid}
+    if not mine:
+        return False, []
+    if unchanged_since is None:
+        return False, ["no way to check a baseline against git was given"]
+    reasons = []
+    for commit in sorted(mine):
+        answer = unchanged_since(commit, scenarios[sid])
+        if answer is True:
+            return True, []
+        reasons.append(f"baseline at {commit[:7]}: {answer if isinstance(answer, str) else 'the covered files changed since it'}")
+    return False, reasons
+
+
+def scenario_verdict(
+    paths: list[str],
+    body: str,
+    scenarios: dict[str, dict],
+    baselines: dict[str, dict] | None = None,
+    unchanged_since: Callable[[str, dict], bool | str] | None = None,
+) -> str | None:
     if not scenarios:
         return "Skill files changed, but no scenarios are defined, so no comparison can be matched."
     rows = rows_by_scenario(body)
@@ -188,10 +350,26 @@ def scenario_verdict(paths: list[str], body: str, scenarios: dict[str, dict]) ->
             "Fix the id, or move the rows under the scenario they measure. "
             "Editing the description re-runs this check."
         )
+    recorded = baselines or {}
+    current: dict[str, tuple[bool, list[str]]] = {}
+
+    def satisfied(sid: str) -> bool:
+        have = rows.get(sid, [])
+        if len(have) >= ROWS_NEEDED:
+            return True
+        # One row measured on the branch, and a recorded baseline as its "before". A pasted row
+        # that is itself a recorded baseline for this scenario is a before, never the after.
+        after = [r for r in have if recorded.get(r, {}).get("scenario", "") not in (sid, None)]
+        if not after:
+            return False
+        if sid not in current:
+            current[sid] = current_baseline(sid, scenarios, recorded, unchanged_since)
+        return current[sid][0]
+
     # Paths that want the same scenarios are reported together.
     unmet: dict[frozenset[str], list[str]] = {}
     for path, acceptable in required_scenarios(paths, scenarios).items():
-        if not any(len(rows.get(sid, [])) >= ROWS_NEEDED for sid in acceptable):
+        if not any(satisfied(sid) for sid in acceptable):
             unmet.setdefault(frozenset(acceptable), []).append(path)
     if not unmet:
         return None
@@ -202,6 +380,7 @@ def scenario_verdict(paths: list[str], body: str, scenarios: dict[str, dict]) ->
         shown = ", ".join(unmet_paths[:3]) + (f" and {len(unmet_paths) - 3} more" if len(unmet_paths) > 3 else "")
         wants = f"scenario {wanted[0]}" if len(wanted) == 1 else f"one of the scenarios {', '.join(wanted)}"
         lines.append(f"  {shown}\n    needs {ROWS_NEEDED} distinct rows under {wants} (best found: {have})")
+        lines.extend(f"    {why}" for sid in wanted for why in current.get(sid, (False, []))[1])
     return (
         "Skill files changed, and the PR description has no before-and-after pair for the scenario they affect:\n\n"
         + "\n".join(lines)
@@ -211,6 +390,9 @@ def scenario_verdict(paths: list[str], body: str, scenarios: dict[str, dict]) ->
         "`python3 scripts/metrics/session_metrics.py --latest`, under a heading\n"
         "`### Scenario: <scenario-id>`, labelled main and branch. A row pasted under two scenarios\n"
         "counts for neither, and the same row pasted twice counts once.\n\n"
+        "If evals/metrics/baselines.md holds a row for the scenario, measured at a commit where every path the scenario covers\n"
+        "matches this PR's base, you can paste only the branch row; that baseline is the before.\n"
+        "A baseline for another scenario, or one taken before the skill changed, does not count.\n\n"
         "Editing the description re-runs this check; re-running the job does not see the new text."
     )
 
@@ -235,7 +417,15 @@ def main(argv: list[str]) -> int:
     except ScenarioError as exc:
         print(f"cannot load the session scenarios: {exc}", file=sys.stderr)
         return 1
-    problem = verdict(changed, body, scenarios)
+    baselines, unchanged_since = None, None
+    if touches_gated(changed):
+        try:
+            baselines = baseline_rows(REPO / BASELINES)
+        except ScenarioError as exc:
+            print(f"cannot load the recorded baselines: {exc}", file=sys.stderr)
+            return 1
+        unchanged_since = make_unchanged_since(merge_base)
+    problem = verdict(changed, body, scenarios, baselines, unchanged_since)
     if problem:
         print(problem, file=sys.stderr)
         return 1
