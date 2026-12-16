@@ -87,6 +87,11 @@ profile beside the scratch workspace and reuse it for that scenario's runs.
 
 ## 2. Run one arm, alone
 
+Type nothing in the measuring session before the scenario prompt. Pre-flight
+checks belong in a different terminal: anything typed first counts under
+`user turns`, which then reads as questions the skill asked, and its output sits
+in the session's context for every request that follows.
+
 Start Claude Code in the scratch folder. Paste the scenario's prompt — the one
 belonging to the `eval` id in the scenario file, read from its `prompt_source` —
 and let the session finish. Then stop.
