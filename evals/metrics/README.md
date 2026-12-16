@@ -114,8 +114,12 @@ think you measured:
   session never loaded the skill — it answered out of its own knowledge, or the
   copy in step 1 was wrong. The numbers are real but they are not a measurement of
   this skill. Throw the run away.
-- **`user turns` must be at least 1.** A zero means the session was driven
-  non-interactively, which is not the thing being measured.
+- **`user turns` should be 0.** The column counts typed prompts *after the first*
+  plus questions the agent asked you — every one of them a wait on a person. A
+  clean one-shot run is 0. A higher number is not an invalid row, it is a worse
+  result: the skill needed hand-holding to do the scenario. Record it and say so
+  in the grading. For the review scenarios it is also a direct check on the eval's
+  own expectation that the skill does not ask a scope clarifying question.
 - **`plugin` must be `-`** when you are measuring a copied working tree. A version
   number there means an installed plugin was loaded instead of your copy, and the
   row describes a published release.
