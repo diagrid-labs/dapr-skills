@@ -1,0 +1,18 @@
+{
+  "id": "create-workflow-python",
+  "skill": "create-workflow-python",
+  "eval": 1,
+  "covers": [
+    "skills/create-workflow-python/**",
+    "skills/dapr-shared/python-*",
+    "skills/dapr-shared/workflow-*",
+    "skills/dapr-shared/dapr-statestore.md",
+    "skills/dapr-shared/dapr-versions.md",
+    "skills/dapr-shared/dev-dashboard.md",
+    "skills/dapr-shared/running-*",
+    "skills/dapr-shared/references/core/**",
+    "skills/dapr-shared/references/ops/**",
+    "skills/dapr-shared/references/python/**"
+  ],
+  "prompt_source": "evals/create-workflow-python/evals.json"
+}

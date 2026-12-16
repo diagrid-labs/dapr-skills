@@ -1,0 +1,30 @@
+# Session metric baselines
+
+Measured sessions for each scenario, recorded on `main`. A pull request that changes a skill may use one of these rows as its "before" when every path the scenario covers is unchanged since the commit the row was measured at; `scripts/metrics/check_session_comparison.py` checks that. This file is append-only: add rows, never edit or delete them. Paste the ten metrics columns from `session_metrics.py --latest`, then fill in client version, model, commit and date.
+
+A pull request the gate applies to appends its own branch ("after") row here, in the same pull request, so the next one has a fresh baseline. That row names a commit on the branch, not an ancestor of the merge base, so the gate does not read it back as a recorded baseline: it still counts as the pull request's own measurement.
+
+## create-workflow-dotnet
+
+| client | model | plugin | tokens in | tokens out | model requests | tool calls (all / diagrid / failed / repeated) | user turns | skills (bytes) | wall time | client version | model | commit | date |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+## create-workflow-java
+
+| client | model | plugin | tokens in | tokens out | model requests | tool calls (all / diagrid / failed / repeated) | user turns | skills (bytes) | wall time | client version | model | commit | date |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+## create-workflow-python
+
+| client | model | plugin | tokens in | tokens out | model requests | tool calls (all / diagrid / failed / repeated) | user turns | skills (bytes) | wall time | client version | model | commit | date |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+## operate-stuck-workflow
+
+| client | model | plugin | tokens in | tokens out | model requests | tool calls (all / diagrid / failed / repeated) | user turns | skills (bytes) | wall time | client version | model | commit | date |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+## review-determinism-dotnet
+
+| client | model | plugin | tokens in | tokens out | model requests | tool calls (all / diagrid / failed / repeated) | user turns | skills (bytes) | wall time | client version | model | commit | date |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|

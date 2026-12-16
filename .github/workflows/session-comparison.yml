@@ -1,0 +1,36 @@
+name: Session comparison
+
+# A pull request that changes skills/ must show a before-and-after
+# session_metrics comparison in its description. A separate workflow, because it
+# re-runs when the description is edited and validate-skills should not.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: session-comparison-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  comparison:
+    name: comparison
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Comparison gate tests
+        run: python scripts/metrics/test_check_session_comparison.py
+      - name: Require the comparison for skill changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python scripts/metrics/check_session_comparison.py "origin/$BASE_REF"

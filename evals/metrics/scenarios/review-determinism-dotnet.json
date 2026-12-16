@@ -1,0 +1,21 @@
+{
+  "id": "review-determinism-dotnet",
+  "skill": "review-workflow-determinism",
+  "eval": 1,
+  "covers": [
+    "skills/review-workflow-determinism/**",
+    "skills/dapr-shared/review-determinism-*",
+    "skills/dapr-shared/review-detect-target.md",
+    "skills/dapr-shared/review-report-format.md",
+    "skills/dapr-shared/review-scope-prompt.md",
+    "skills/dapr-shared/dotnet-workflow-class.md",
+    "skills/dapr-shared/java-workflow-class.md",
+    "skills/dapr-shared/references/core/determinism.md",
+    "skills/dapr-shared/references/core/gotchas.md",
+    "skills/dapr-shared/references/core/troubleshooting.md",
+    "skills/dapr-shared/references/dotnet/determinism.md",
+    "skills/dapr-shared/references/java/determinism.md",
+    "skills/dapr-shared/references/python/determinism.md"
+  ],
+  "prompt_source": "evals/review-workflow-determinism/evals.json"
+}

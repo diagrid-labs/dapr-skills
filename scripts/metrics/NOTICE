@@ -1,0 +1,13 @@
+session_metrics.py, check_session_comparison.py and their test files in this folder are copied from
+https://github.com/diagridio/diagrid-ai (branch main, commit 0f8d601), copied on
+2026-12-16, and are licensed under the Apache License 2.0 (LICENSE-APACHE-2.0).
+
+Local changes: the PLUGIN_VERSION and PLUGIN_SKILL patterns also match the
+dapr-skills plugin directory; check_session_comparison.py gates only skills/
+and finds the repository root from scripts/metrics/. Scenario routing and
+recorded baselines are local additions to check_session_comparison.py and its
+test with no counterpart upstream, roughly 250 lines; the full list of local
+changes is in AGENTS.md, "Refreshing the metrics scripts".
+
+The rest of this repository is licensed under the MIT License (see the LICENSE
+file at the repository root).
