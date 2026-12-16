@@ -37,7 +37,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          python-version: '3.12'
       - name: Unit tests
         run: node --test "scripts/test/*.test.mjs"
+      - name: Session metrics tests
+        if: matrix.os == 'ubuntu-latest'
+        run: python scripts/metrics/test_session_metrics.py
       - name: Validate skills (manifests, links, npx skills install)
         run: node scripts/validate-skills.mjs

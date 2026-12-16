@@ -411,3 +411,7 @@ The OrderPlaced message contains the following fields:
 ### Example 16: Review pub/sub
 
 Review the pub/sub subscriptions and components in this repo.
+
+## License
+
+This repository is MIT-licensed (see `LICENSE`), except `scripts/metrics/`, which is copied from `diagridio/diagrid-ai` and is Apache-2.0 (see `scripts/metrics/NOTICE`).

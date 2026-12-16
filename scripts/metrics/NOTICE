@@ -1,0 +1,9 @@
+session_metrics.py and test_session_metrics.py in this folder are copied from
+https://github.com/diagridio/diagrid-ai (branch main, commit 0f8d601), copied on
+2026-12-16, and are licensed under the Apache License 2.0 (LICENSE-APACHE-2.0).
+
+The only local change is that the PLUGIN_VERSION and PLUGIN_SKILL patterns also
+match the dapr-skills plugin directory.
+
+The rest of this repository is licensed under the MIT License (see the LICENSE
+file at the repository root).
