@@ -15,8 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_session_comparison import (  # noqa: E402
-    BASELINES, REPO, SCENARIO_DIR, ScenarioError, baseline_rows, load_scenarios, make_unchanged_since, metrics_rows,
-    required_scenarios, rows_by_scenario, verdict,
+    BASELINES, REPO, SCENARIO_DIR, ScenarioError, baseline_rows, load_scenarios, make_on_this_branch,
+    make_unchanged_since, metrics_rows, recorded_on_main, required_scenarios, rows_by_scenario, uncovered_note, verdict,
 )
 from session_metrics import COLUMNS, DIVIDER, HEADER, row  # noqa: E402
 
@@ -128,6 +128,13 @@ def parse_error(text: str | None, *needles: str) -> str | None:
 # A baseline for alpha is recorded at abc1234, one for beta at def5678.
 BASE_A = {metrics_rows(A2)[0]: {"scenario": "alpha", "commit": "abc1234"}}
 BASE_B = {metrics_rows(B2)[0]: {"scenario": "beta", "commit": "def5678"}}
+# The row a PR following the refresh rule appends to baselines.md: alpha's table, a branch commit.
+APPENDED = {metrics_rows(A1)[0]: {"scenario": "alpha", "commit": "1111111"}}
+
+
+def on_main(baselines: dict, *branch: str) -> dict:
+    """recorded_on_main with a stub for git: the named commits are the ones this branch appended."""
+    return recorded_on_main(baselines, lambda commit: commit in branch)
 
 
 class Asked:
@@ -264,14 +271,20 @@ def main() -> int:
          routed(alpha, under(("alpha", (A1, A1)))), False),
         ("the same scenario heading twice merges its rows",
          routed(alpha, under(("alpha", (A1,)), ("alpha", (A2,)))), True),
-        ("a gated path no scenario covers accepts two rows from any one scenario",
-         routed(["skills/gamma/SKILL.md"], under(("beta", (B1, B2)))), True),
-        ("a gated path no scenario covers still wants two rows",
-         routed(["skills/gamma/SKILL.md"], under(("beta", (B1,)), ("alpha", (A1,)))), False),
-        ("a deleted skill folder still produces a verdict, a pass",
+        # A gated path no scenario covers requires nothing: the cheapest scenario run twice,
+        # pasted for a change it has nothing to do with, is worse than no rows at all.
+        ("a gated path no scenario covers requires nothing, so an empty description passes",
+         routed(["skills/gamma/SKILL.md"], ""), True),
+        ("a gated path no scenario covers requires nothing, so a single stray row passes too",
+         routed(["skills/gamma/SKILL.md"], under(("beta", (B1,)), ("alpha", (A1,)))), True),
+        ("a covered path beside an uncovered one still needs the covered scenario's rows",
+         routed(alpha + ["skills/gamma/SKILL.md"], "Fixes a thing."), False),
+        ("a covered path beside an uncovered one passes on the covered scenario's rows alone",
+         routed(alpha + ["skills/gamma/SKILL.md"], under(("alpha", (A1, A2)))), True),
+        ("a deleted skill folder no scenario covers passes beside another scenario's rows",
          routed(["skills/removed/SKILL.md", "skills/removed/refs/x.md"], under(("alpha", (A1, A2)))), True),
-        ("a deleted skill folder still produces a verdict, a failure",
-         contains(routed(["skills/removed/SKILL.md"], "Fixes a thing."), "alpha", "beta"), True),
+        ("a deleted skill folder no scenario covers passes with no rows at all",
+         routed(["skills/removed/SKILL.md"], "Fixes a thing."), True),
         ("a shared template is satisfied by any one scenario that covers it, the first",
          routed(shared, under(("alpha", (A1, A2)))), True),
         ("a shared template is satisfied by any one scenario that covers it, the second",
@@ -318,9 +331,9 @@ def main() -> int:
          routed(alpha, under(("  Alpha  ", (A1, A2)))), True),
         ("rows_by_scenario drops a row found under two headings and collapses a repeat",
          holds(rows_by_scenario(under(("alpha", (A1, A1, A2)), ("beta", (A1, B1)))) == {"alpha": metrics_rows(A2), "beta": metrics_rows(B1)}), True),
-        ("required_scenarios gives one acceptable set per gated path, an uncovered path any scenario",
+        ("required_scenarios gives one acceptable set per covered gated path and leaves an uncovered path out",
          holds(required_scenarios(alpha + shared + ["skills/gamma/SKILL.md", "README.md"], SCENARIOS)
-         == {alpha[0]: {"alpha"}, shared[0]: {"alpha", "beta"}, "skills/gamma/SKILL.md": {"alpha", "beta"}}), True),
+         == {alpha[0]: {"alpha"}, shared[0]: {"alpha", "beta"}}), True),
         ("the failure message names the wanted scenario, the ids, the command and the heading",
          contains(routed(alpha, under(("beta", (B1, B2)))), "alpha", "beta", "session_metrics.py --latest",
                   "### Scenario: <scenario-id>", "skills/alpha/SKILL.md"), True),
@@ -361,8 +374,30 @@ def main() -> int:
         ("the baseline pasted as the only row is a before with no after",
          reused(alpha, under(("alpha", (A2,))), BASE_A, Asked(True)), False),
         ("a pasted before and after still pass without any baseline", reused(alpha, under(("alpha", (A1, A2))), {}, Asked(False)), True),
-        ("a pasted baseline row beside a new row passes when the baseline is current",
+        ("a recorded baseline pasted beside a row measured here is a before and an after",
          reused(alpha, under(("alpha", (A2, A1))), BASE_A, Asked(True)), True),
+        # Two rows copied out of baselines.md are two "before" rows: nothing here was measured
+        # on the branch, so the count alone must not satisfy the gate.
+        ("two rows that are both recorded baselines for the scenario are not a before and an after",
+         reused(alpha, under(("alpha", (A1, A2))),
+                {**BASE_A, metrics_rows(A1)[0]: {"scenario": "alpha", "commit": "abc1234"}}, Asked(True)), False),
+        ("three rows that are all recorded baselines for the scenario still fail",
+         reused(alpha, under(("alpha", (A1, A2, B1))),
+                {**BASE_A, metrics_rows(A1)[0]: {"scenario": "alpha", "commit": "abc1234"},
+                 metrics_rows(B1)[0]: {"scenario": "alpha", "commit": "abc1234"}}, Asked(True)), False),
+        # A row recorded for another scenario is that scenario's number wearing this one's label.
+        ("two rows recorded for another scenario, pasted under this one, are not a before and an after",
+         reused(alpha, under(("alpha", (B1, B2))),
+                {metrics_rows(B1)[0]: {"scenario": "beta", "commit": "def5678"},
+                 metrics_rows(B2)[0]: {"scenario": "beta", "commit": "def5678"}}, Asked(True)), False),
+        ("one row recorded for another scenario is no after either, even with a current baseline here",
+         reused(alpha, under(("alpha", (B2,))), {**BASE_A, **BASE_B}, Asked(True)), False),
+        ("a scenario with no rows at all is not told that its rows are recorded baselines",
+         holds("already a recorded baseline" not in (reused(alpha, "Fixes a thing.", BASE_A, Asked(True)) or "")), True),
+        ("a failing scenario says when every row pasted under it is a recorded baseline",
+         contains(reused(alpha, under(("alpha", (A1, A2))),
+                         {**BASE_A, metrics_rows(A1)[0]: {"scenario": "alpha", "commit": "abc1234"}}, Asked(True)),
+                  "recorded baseline"), True),
         ("a pasted baseline row alone is one row, and fails when the baseline is stale",
          holds(reused(alpha, under(("alpha", (A2,))), BASE_A, Asked(False)) is not None), True),
         ("baselines with no unchanged_since cannot be proven current, so they do not count",
@@ -386,6 +421,44 @@ def main() -> int:
          contains(reused(alpha, under(("alpha", (A1,))), BASE_A, Asked(False)), "evals/metrics/baselines.md"), True),
         ("no baseline message mentions commands/",
          holds("commands/" not in (reused(alpha, under(("alpha", (A1,))), BASE_A, Asked(False)) or "")), True),
+        # The refresh rule: a gated PR appends its own branch row to baselines.md in the same PR,
+        # so baseline_rows reads that row back. It names a commit on this branch, not an ancestor
+        # of the merge base, and recorded_on_main drops it: it is this PR's "after".
+        ("the row this PR appended to baselines.md is its after, with the recorded row as the before",
+         reused(alpha, under(("alpha", (A1,))), on_main({**BASE_A, **APPENDED}, "1111111"), Asked(True)), True),
+        ("the appended row is no pair when the recorded baseline is stale",
+         reused(alpha, under(("alpha", (A1,))), on_main({**BASE_A, **APPENDED}, "1111111"), Asked(False)), False),
+        ("a contributor who appended a row is told why the recorded baseline was refused",
+         contains(reused(alpha, under(("alpha", (A1,))), on_main({**BASE_A, **APPENDED}, "1111111"), Asked(False)),
+                  "baseline at abc1234"), True),
+        ("without the merge-base filter the appended row is read back as a baseline and refuses the PR",
+         reused(alpha, under(("alpha", (A1,))), {**BASE_A, **APPENDED}, Asked(True)), False),
+        ("recorded_on_main drops a row whose commit is not an ancestor of the merge base",
+         holds(on_main({**BASE_A, **APPENDED}, "1111111") == BASE_A), True),
+        ("recorded_on_main keeps every row recorded on the main line",
+         holds(on_main({**BASE_A, **APPENDED}) == {**BASE_A, **APPENDED}), True),
+        ("recorded_on_main keeps an ambiguous row, which has no commit to check",
+         holds(on_main(parsed(baselines_md(("alpha", (recorded(B2),)), ("beta", (recorded(B2),)))), "abc1234")
+               == {metrics_rows(B2)[0]: {"scenario": None, "commit": ""}}), True),
+        ("on_this_branch is true only for a commit git says is not an ancestor",
+         holds(make_on_this_branch("0badc0de", FakeGit(ancestor=1))("abc1234")
+               and not make_on_this_branch("0badc0de", FakeGit(ancestor=0))("abc1234")), True),
+        ("on_this_branch keeps a row git cannot judge, one git cannot run for, and one with no commit",
+         holds(not make_on_this_branch("0badc0de", FakeGit(ancestor=128))("abc1234")
+               and not make_on_this_branch("0badc0de", FakeGit(fail=OSError("no git")))("abc1234")
+               and not make_on_this_branch("0badc0de", FakeGit(fail=subprocess.TimeoutExpired("git", 60)))("abc1234")
+               and not make_on_this_branch("0badc0de", FakeGit(ancestor=1))("")), True),
+        ("on_this_branch asks git exactly the ancestor question",
+         holds((g := FakeGit(ancestor=1)) is not None and make_on_this_branch("0badc0de", g)("abc1234")
+               and g.calls == [["merge-base", "--is-ancestor", "abc1234", "0badc0de"]]), True),
+        # The note for gated paths no scenario covers.
+        ("a gated path no scenario covers is named in a note, so the silence is visible",
+         contains(uncovered_note(["skills/gamma/SKILL.md"], SCENARIOS), "skills/gamma/SKILL.md", "no scenario covers"), True),
+        ("the note counts every uncovered path and names the first five",
+         contains(uncovered_note([f"skills/gamma/{n}.md" for n in range(7)], SCENARIOS),
+                  "7 changed skill path(s)", "and 2 more"), True),
+        ("a covered path is not in the note", holds(uncovered_note(alpha + shared, SCENARIOS) is None), True),
+        ("an ungated path is not in the note", holds(uncovered_note(other, SCENARIOS) is None), True),
         # baseline_rows
         ("a missing baselines file is no baselines, not an error",
          holds(baseline_rows(Path(tempfile.gettempdir()) / "no-such-dir-dev-1104" / "baselines.md") == {}), True),

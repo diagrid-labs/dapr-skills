@@ -7,7 +7,9 @@ two rows from scripts/metrics/session_metrics.py, one measured on main and one o
 the branch, for the scenario the change affects. Scenarios live in
 evals/metrics/scenarios/*.json; each row goes under a '### Scenario: <id>' heading
 in the description. A scenario with a recorded baseline in evals/metrics/baselines.md needs
-only the branch row, when nothing the scenario covers has changed since the baseline's commit. This
+only the branch row, when nothing the scenario covers has changed since the baseline's commit. A
+changed skill path that no scenario covers needs no rows at all; the gate prints a note naming it,
+because rows from an unrelated scenario would measure nothing about the change. This
 gate only checks that the rows are there and under the right scenario. A reviewer judges the numbers.
 
 Run: PR_BODY="..." python3 scripts/metrics/check_session_comparison.py [base-ref]
@@ -30,6 +32,8 @@ from session_metrics import CLIENTS, COLUMNS  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent.parent
 GATED_PREFIXES = ("skills/",)
 ROWS_NEEDED = 2
+# Seconds any one git call may take. Every git call the gate makes passes it.
+GIT_TIMEOUT = 60
 SCENARIO_DIR = Path("evals") / "metrics" / "scenarios"
 BASELINES = Path("evals") / "metrics" / "baselines.md"
 # The cells a baselines.md row has after the ported COLUMNS.
@@ -212,21 +216,91 @@ def make_unchanged_since(merge_base: str, run=None) -> Callable[[str, dict], boo
     return unchanged_since
 
 
+def make_on_this_branch(merge_base: str, run=None) -> Callable[[str], bool]:
+    """A test for a baseline row's commit: True only when git says it is NOT an ancestor of the
+    merge base, which means the row was appended by this pull request rather than recorded on main.
+
+    run(args) returns (exit code, stdout) and is injected so tests need no repository.
+    Everything else answers False, so the row stays a recorded baseline: a commit that is an
+    ancestor (exit 0), one git cannot judge (any other exit code, a timeout, git not running) and
+    a commit cell that is not hex. Keeping a row can only make the gate stricter — a kept row
+    cannot be an "after", and the same git trouble makes unchanged_since refuse it as a "before".
+    """
+    run = run or _run_git
+
+    def on_this_branch(commit: str) -> bool:
+        if not COMMIT.fullmatch(commit):
+            return False
+        try:
+            # Exit 1 is git's definite "not an ancestor"; 0 is an ancestor, anything else an error.
+            code, _ = run(["merge-base", "--is-ancestor", commit, merge_base])
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return False
+        return code == 1
+
+    return on_this_branch
+
+
+def recorded_on_main(baselines: dict[str, dict], on_this_branch: Callable[[str], bool]) -> dict[str, dict]:
+    """The baseline rows that were recorded on the main line, without the ones this branch appended.
+
+    baseline_rows reads evals/metrics/baselines.md as the pull request leaves it, and the refresh
+    rule asks a gated pull request to append its own branch row to that file. Read back, that row
+    would be a recorded baseline, disqualify itself as the "after" and refuse the pull request that
+    followed the rule. A row appended here names a commit on this branch, which is not an ancestor
+    of the merge base; a genuine baseline names a commit on the main line, which is.
+
+    A row whose ancestry git cannot settle is kept, and so is an ambiguous row (one text under two
+    scenarios, recorded with no commit): keeping a row bars it from being an "after", which is the
+    fail-closed answer.
+    """
+    return {k: v for k, v in baselines.items() if not v["commit"] or not on_this_branch(v["commit"])}
+
+
 def _run_git(args: list[str]) -> tuple[int, str]:
-    done = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, errors="replace", timeout=60)
+    done = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, errors="replace", timeout=GIT_TIMEOUT)
     return done.returncode, done.stdout
 
 
 def required_scenarios(paths: list[str], scenarios: dict[str, dict]) -> dict[str, set[str]]:
-    """For each gated changed path, the scenarios whose rows would satisfy it: any one will do.
+    """For each gated changed path a scenario covers, the scenarios whose rows would satisfy it:
+    any one will do.
 
-    A path no scenario covers (a new skill, a deleted one) is satisfied by any scenario.
+    A path no scenario covers (a new skill, a deleted one) is left out, and so requires nothing:
+    most skill folders have no scenario, and asking those changes for rows only teaches
+    contributors to run the cheapest scenario twice and paste rows that measure nothing about the
+    change. uncovered_paths names them instead, so the silence is visible rather than accidental.
     """
     needed = {}
     for path in touches_gated(paths):
         matching = {sid for sid, rec in scenarios.items() if any(fnmatch.fnmatchcase(path, pat) for pat in rec["covers"])}
-        needed[path] = matching or set(scenarios)
+        if matching:
+            needed[path] = matching
     return needed
+
+
+def uncovered_paths(paths: list[str], scenarios: dict[str, dict]) -> list[str]:
+    """The gated changed paths that no scenario covers, sorted. They require no rows."""
+    covered = required_scenarios(paths, scenarios)
+    return [p for p in touches_gated(paths) if p not in covered]
+
+
+def uncovered_note(paths: list[str], scenarios: dict[str, dict]) -> str | None:
+    """A note naming the gated paths no scenario covers, or None when every one is covered.
+
+    The gate prints this on a pass as well as a failure: a change that needs no rows should say
+    so out loud, so that a skill folder nobody has written a scenario for is visibly unmeasured
+    rather than quietly waved through.
+    """
+    uncovered = uncovered_paths(paths, scenarios)
+    if not uncovered:
+        return None
+    shown = ", ".join(uncovered[:5]) + (f" and {len(uncovered) - 5} more" if len(uncovered) > 5 else "")
+    return (
+        f"note: no scenario covers {len(uncovered)} changed skill path(s), so this change needs no "
+        f"session rows for {'it' if len(uncovered) == 1 else 'them'}: {shown}.\n"
+        f"Add a scenario in {SCENARIO_DIR.as_posix()}/ to measure that skill."
+    )
 
 
 def scenario_sections(body: str) -> tuple[dict[str, list[str]], dict[str, str]]:
@@ -236,6 +310,8 @@ def scenario_sections(body: str) -> tuple[dict[str, list[str]], dict[str, str]]:
     current, level, fenced = None, 0, False
     for line in body.splitlines():
         text = line.strip()
+        # Any fence marker toggles the state, both ways: a nested fence re-opens a closed block,
+        # and a block opened with ``` and closed with ~~~ (or the other way) toggles on both lines.
         if text.startswith(("```", "~~~")):
             fenced = not fenced
             continue
@@ -281,8 +357,10 @@ def verdict(
 ) -> str | None:
     """None when the PR passes, else why it fails.
 
-    With scenarios, every gated path must be covered by a scenario that has ROWS_NEEDED
-    distinct rows under its heading. Without them, ROWS_NEEDED distinct rows anywhere do.
+    With scenarios, every gated path a scenario covers needs ROWS_NEEDED distinct rows under that
+    scenario's heading; a gated path no scenario covers needs nothing (see required_scenarios,
+    and uncovered_note, which names those paths). Without scenarios, ROWS_NEEDED distinct rows
+    anywhere do.
     baselines (from baseline_rows) and unchanged_since(commit, scenario record) -> True, or False
     or a reason string when refused, let one row
     under the heading stand with a recorded baseline for the same scenario, see scenario_verdict.
@@ -352,19 +430,29 @@ def scenario_verdict(
         )
     recorded = baselines or {}
     current: dict[str, tuple[bool, list[str]]] = {}
+    no_after: set[str] = set()
 
     def satisfied(sid: str) -> bool:
         have = rows.get(sid, [])
-        if len(have) >= ROWS_NEEDED:
+        # The rows that could be this branch's "after". Any row already recorded in baselines.md
+        # is a measurement taken on the main line, so it is a "before", never the "after" — a row
+        # recorded for another scenario is that scenario's number wearing this one's label, not a
+        # fresh measurement. This runs before the count test, so rows copied out of baselines.md
+        # are "before" rows however many are pasted. A row this pull request appended to
+        # baselines.md is not among them: recorded_on_main dropped it.
+        after = [r for r in have if r not in recorded]
+        if after and len(have) >= ROWS_NEEDED:
             return True
-        # One row measured on the branch, and a recorded baseline as its "before". A pasted row
-        # that is itself a recorded baseline for this scenario is a before, never the after.
-        after = [r for r in have if recorded.get(r, {}).get("scenario", "") not in (sid, None)]
-        if not after:
-            return False
+        if have and not after:
+            # Rows were pasted and every one of them is a recorded baseline, which the failure
+            # message says: "best found: 2" would otherwise read as a contradiction.
+            no_after.add(sid)
+        # Short of a pasted pair. A recorded baseline for this scenario can be the "before" when
+        # it is provably current. Asked even when there is no "after" at all, so that a refused
+        # baseline's reason always reaches the failure message.
         if sid not in current:
             current[sid] = current_baseline(sid, scenarios, recorded, unchanged_since)
-        return current[sid][0]
+        return bool(after) and current[sid][0]
 
     # Paths that want the same scenarios are reported together.
     unmet: dict[frozenset[str], list[str]] = {}
@@ -380,7 +468,13 @@ def scenario_verdict(
         shown = ", ".join(unmet_paths[:3]) + (f" and {len(unmet_paths) - 3} more" if len(unmet_paths) > 3 else "")
         wants = f"scenario {wanted[0]}" if len(wanted) == 1 else f"one of the scenarios {', '.join(wanted)}"
         lines.append(f"  {shown}\n    needs {ROWS_NEEDED} distinct rows under {wants} (best found: {have})")
-        lines.extend(f"    {why}" for sid in wanted for why in current.get(sid, (False, []))[1])
+        for sid in wanted:
+            if sid in no_after:
+                lines.append(
+                    f"    every row pasted under {sid} is already a recorded baseline in "
+                    f"{BASELINES.as_posix()}, so none of them measures this branch"
+                )
+            lines.extend(f"    {why}" for why in current.get(sid, (False, []))[1])
     return (
         "Skill files changed, and the PR description has no before-and-after pair for the scenario they affect:\n\n"
         + "\n".join(lines)
@@ -392,13 +486,14 @@ def scenario_verdict(
         "counts for neither, and the same row pasted twice counts once.\n\n"
         "If evals/metrics/baselines.md holds a row for the scenario, measured at a commit where every path the scenario covers\n"
         "matches this PR's base, you can paste only the branch row; that baseline is the before.\n"
-        "A baseline for another scenario, or one taken before the skill changed, does not count.\n\n"
+        "A baseline for another scenario, or one taken before a path that scenario covers changed, does not count.\n\n"
         "Editing the description re-runs this check; re-running the job does not see the new text."
     )
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, check=True).stdout
+    # Timed out like _run_git: a hung git here would hang the job until the workflow limit.
+    return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, check=True, timeout=GIT_TIMEOUT).stdout
 
 
 def main(argv: list[str]) -> int:
@@ -410,6 +505,9 @@ def main(argv: list[str]) -> int:
         changed = git("diff", "--name-only", "--no-renames", merge_base, "HEAD").splitlines()
     except subprocess.CalledProcessError as exc:
         print(f"cannot diff against {base}: {exc.stderr}", file=sys.stderr)
+        return 1
+    except subprocess.TimeoutExpired:
+        print(f"cannot diff against {base}: git took longer than {GIT_TIMEOUT} seconds", file=sys.stderr)
         return 1
 
     try:
@@ -424,7 +522,14 @@ def main(argv: list[str]) -> int:
         except ScenarioError as exc:
             print(f"cannot load the recorded baselines: {exc}", file=sys.stderr)
             return 1
+        # baselines.md is read as this PR leaves it, because a PR that repairs a malformed file
+        # must be judged on the repaired copy. So drop the rows this branch appended: the refresh
+        # rule asks a gated PR to append its branch row, and that row is its "after", not a baseline.
+        baselines = recorded_on_main(baselines, make_on_this_branch(merge_base))
         unchanged_since = make_unchanged_since(merge_base)
+    note = uncovered_note(changed, scenarios)
+    if note:
+        print(note)
     problem = verdict(changed, body, scenarios, baselines, unchanged_since)
     if problem:
         print(problem, file=sys.stderr)

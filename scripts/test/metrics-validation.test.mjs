@@ -134,10 +134,17 @@ test('fails when a scenario file is not valid JSON', (t) => {
 });
 
 test('fails when two scenarios cover the same skill-folder pattern', (t) => {
-  const dir = repo({
-    'create-thing': scenario(),
-    'create-thing-again': scenario({ id: 'create-thing-again', covers: ['skills/other/**', 'skills/create-thing/**'] }),
-  });
+  const dir = repo(
+    {
+      'create-thing': scenario(),
+      'create-thing-again': scenario({
+        id: 'create-thing-again',
+        skill: 'create-thing-again',
+        covers: ['skills/create-thing-again/**', 'skills/create-thing/**'],
+      }),
+    },
+    { 'skills/create-thing-again/SKILL.md': '---\nname: create-thing-again\n---\n' },
+  );
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const failures = checkMetricsScenarios(dir);
   assert.equal(failures.length, 1);
@@ -152,6 +159,7 @@ test('passes when two scenarios share a dapr-shared pattern', (t) => {
       'create-thing': scenario({ covers: ['skills/create-thing/**', shared] }),
       'create-thing-again': scenario({
         id: 'create-thing-again',
+        skill: 'create-thing-again',
         covers: ['skills/create-thing-again/**', shared],
       }),
     },
@@ -173,10 +181,38 @@ test('fails when a scenario file holds JSON that is not an object', (t) => {
 });
 
 test('passes when two scenarios repeat a skills/ pattern for a folder no scenario measures', (t) => {
-  const dir = repo({
-    'create-thing': scenario({ covers: ['skills/create-thing/**', 'skills/unmeasured/**'] }),
-    'create-thing-again': scenario({ id: 'create-thing-again', covers: ['skills/unmeasured/**'] }),
-  });
+  const dir = repo(
+    {
+      'create-thing': scenario({ covers: ['skills/create-thing/**', 'skills/unmeasured/**'] }),
+      'create-thing-again': scenario({
+        id: 'create-thing-again',
+        skill: 'create-thing-again',
+        covers: ['skills/create-thing-again/**', 'skills/unmeasured/**'],
+      }),
+    },
+    { 'skills/create-thing-again/SKILL.md': '---\nname: create-thing-again\n---\n' },
+  );
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   assert.deepEqual(checkMetricsScenarios(dir), []);
+});
+
+test('fails when a scenario covers no pattern for the skill folder it measures', (t) => {
+  const dir = repo({ 'create-thing': scenario({ covers: ['skills/dapr-shared/running-*'] }) });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const failures = checkMetricsScenarios(dir);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /create-thing/);
+  assert.match(failures[0], /skills\/create-thing\//);
+});
+
+test('fails when two scenarios measure the same skill', (t) => {
+  const dir = repo({
+    'create-thing': scenario(),
+    'create-thing-again': scenario({ id: 'create-thing-again', covers: ['skills/create-thing/SKILL.md'] }),
+  });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const failures = checkMetricsScenarios(dir);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /skill "create-thing"/);
+  assert.match(failures[0], /already measured/);
 });

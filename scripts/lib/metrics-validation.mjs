@@ -17,7 +17,8 @@ function readJson(file) {
 
 /**
  * Check — every scenario file names a skill folder and an eval case that exist,
- * has an id equal to its file stem, covers at least one path pattern, and
+ * has an id equal to its file stem, covers at least one path pattern, covers
+ * its own skill folder, measures a skill no other scenario measures, and
  * shares no skill-folder pattern (`skills/<skill>/...`, for a skill some
  * scenario measures) with another scenario. Shared `skills/dapr-shared/...`
  * patterns may repeat: those templates really do serve several scenarios. Returns an array of failure
@@ -63,9 +64,16 @@ export function checkMetricsScenarios(repoRoot) {
       fail(`id "${record.id}" must be lowercase and hyphenated`);
     }
 
-    skills.add(String(record.skill));
-    const skillDir = join(repoRoot, 'skills', String(record.skill));
-    if (!existsSync(skillDir) || !statSync(skillDir).isDirectory()) {
+    const skill = String(record.skill);
+    // Two scenarios measuring one skill is the copy-paste mistake: the second file was meant to
+    // name a different skill, and nothing else in the record would catch it.
+    if (skills.has(skill)) {
+      fail(`skill "${skill}" is already measured by another scenario`);
+    }
+    skills.add(skill);
+    const skillDir = join(repoRoot, 'skills', skill);
+    const skillExists = existsSync(skillDir) && statSync(skillDir).isDirectory();
+    if (!skillExists) {
       fail(`skill "${record.skill}" has no folder under skills/`);
     }
 
@@ -89,6 +97,13 @@ export function checkMetricsScenarios(repoRoot) {
     } else if (!record.covers.every((p) => typeof p === 'string' && p !== '')) {
       fail('`covers` must hold only non-empty strings');
     } else {
+      // `skill` is read nowhere in the gate, so `covers` is the only thing tying a scenario to the
+      // skill it measures. Without this, deleting "skills/<skill>/**" from one file would let every
+      // change to that skill fall through to the uncovered-path rule, which asks for no rows at all.
+      const prefix = `skills/${skill}/`;
+      if (skillExists && !record.covers.some((p) => p.startsWith(prefix))) {
+        fail(`covers has no pattern under "${prefix}", so nothing makes a change to the skill "${name}" measures need its rows`);
+      }
       for (const pattern of new Set(record.covers)) claims.push([name, pattern]);
     }
   }
