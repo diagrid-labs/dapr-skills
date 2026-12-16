@@ -54,13 +54,31 @@ perfectly normal:
   `git status` in the repo is not clean, either commit first or measure elsewhere.
 - **An installed plugin shadowing the copy.** If `dapr-skills` is installed in
   Claude Code from the marketplace, the session can load *that* version instead of
-  your copy — a published release, not your working tree. Remove it for the
-  measurement (`/plugin`, then uninstall `dapr-skills@diagrid-labs`), or run the
-  measurement under a profile that does not have it.
+  your copy — a published release, not your working tree, and usually an older one.
 
   The row tells you which one was loaded: the `plugin` cell prints `-` for a copied
   working tree and a version number such as `1.35.0` for an installed plugin. If
   you meant to measure the working tree and see a version, the run is void.
+
+### Measure under a clean profile
+
+Rather than uninstalling anything, point Claude Code at an empty config directory
+for the measurement:
+
+```shell
+CLAUDE_CONFIG_DIR=<scratch>/.cfg claude        # macOS and Linux
+$env:CLAUDE_CONFIG_DIR="<scratch>\.cfg"; claude   # Windows PowerShell
+```
+
+That profile has no plugins, no user settings and no personal `CLAUDE.md`, so none
+of them is loaded into the session or counted. This matters for more than the
+plugin: a user-level `CLAUDE.md` is prompt text in every session, so two people
+measuring the same scenario on their own profiles produce `tokens in` figures that
+differ by whatever each of them happens to keep there, and neither number is about
+the skill.
+
+`session_metrics.py` reads `CLAUDE_CONFIG_DIR` too, so set it for the measuring
+command as well and `--latest` finds the session.
 
 ## 2. Run one arm, alone
 
