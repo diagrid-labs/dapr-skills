@@ -262,12 +262,25 @@ The engine in `skills/create-diagram/engine/` comes from the newest dapr/docs re
 
 ## Refreshing the metrics scripts
 
-`scripts/metrics/` holds `session_metrics.py` and its tests, copied from `diagridio/diagrid-ai` (`scripts/session_metrics.py` and `scripts/test_session_metrics.py`, branch `main`). `NOTICE` there records the commit and the copy date; `LICENSE-APACHE-2.0` is the source's licence. To refresh them:
+`scripts/metrics/` holds `session_metrics.py`, `check_session_comparison.py` and their tests, copied from `diagridio/diagrid-ai` (`scripts/session_metrics.py`, `scripts/check_session_comparison.py` and the two matching `test_` files, branch `main`). `.github/workflows/session-comparison.yml` is a fifth ported file, from `.github/workflows/session-comparison.yaml` there. `NOTICE` records the commit and the copy date; `LICENSE-APACHE-2.0` is the source's licence. To refresh them:
 
-1. Copy both files from the newest `main` commit, byte for byte.
-2. Re-apply the one local change: `dapr-skills` joins the `diagrid|catalyst-ai` alternation in `PLUGIN_VERSION` and `PLUGIN_SKILL`, with the comment line above them. Leave `PLUGIN_TOOL` alone. The `test_dapr_skills_plugin_path` checks stay in the test file.
-3. Keep `COLUMNS`, `HEADER`, `DIVIDER` and `row()` byte-identical with diagrid-ai, so a row from either repo fits the same table.
-4. Update the commit and date in `NOTICE`, then run `python scripts/metrics/test_session_metrics.py`.
+1. Copy the five files from the newest `main` commit. "Byte for byte" is measured against what git stores, which is LF: this repo has `core.autocrlf=true`, so a working-tree copy holds CRLF on Windows and a diff against a freshly fetched source file shows every line as changed until the CRs are stripped. Then re-apply the local changes in steps 2 to 4.
+2. `session_metrics.py` and its test: `dapr-skills` joins the `diagrid|catalyst-ai` alternation in `PLUGIN_VERSION` and `PLUGIN_SKILL`, with the comment line above them. Leave `PLUGIN_TOOL` alone. The `test_dapr_skills_plugin_path` checks stay in the test file.
+3. `check_session_comparison.py` and its test:
+   - `REPO` is three `parent`s up, since the file sits in `scripts/metrics/`.
+   - `GATED_PREFIXES` is `("skills/",)`.
+   - The script paths in the docstring and messages say `scripts/metrics/`.
+   - The docstring says "skills" where the source says "skills or commands", and the failure message says "skill file(s)" where the source says "skill or command file(s)".
+   - The test file drops the `commands/` cases (the `commands/` path case expects a pass) and keeps the CRLF case.
+4. `session-comparison.yml` differs from the source workflow in these ways:
+   - The extension is `.yml`, not `.yaml`. Keep it: a required check keys on the workflow name, and a refresh that restores `.yaml` or the lowercase `name: session-comparison` can silently change which check a branch rule is waiting for.
+   - The workflow `name:` is `Session comparison`, and the job has an added `name: comparison`.
+   - The step names are reworded (`Comparison gate tests`, `Require the comparison for skill changes`) and the blank lines between steps are gone, like `validate-skills.yml`.
+   - `python3` is `python`, and every `scripts/` path is `scripts/metrics/`.
+   - The header comment says `skills/` where the source says `skills/ or commands/`, and `validate-skills` where it says `the lint jobs`.
+   - The actions are pinned by commit SHA with a `# vN` comment because the source does; keep those pins aligned with the source.
+5. Keep `COLUMNS`, `HEADER`, `DIVIDER` and `row()` byte-identical with diagrid-ai, so a row from either repo fits the same table.
+6. Update the commit and date in `NOTICE`, then run `python scripts/metrics/test_session_metrics.py` and `python scripts/metrics/test_check_session_comparison.py`. The workflow runs the second one.
 
 Nothing in `scripts/metrics/` may be referenced from `skills/`, because installers copy skill folders to users.
 
