@@ -149,6 +149,30 @@ returned an error, not commands that failed inside a successful call: a `cd` tha
 failed in a `;`-chained command, with the rest of the chain still running, leaves
 the column reading 0.
 
+### Scenarios that start the app
+
+A `create-*` scenario builds the project and runs it under `dapr run`. If a port
+it wants is taken, the session spends its turns getting the app up instead of on
+the scenario, and those turns land in the row like any other work.
+
+Before such a run, check that nothing is holding the ports and that none of them
+is reserved:
+
+```shell
+dapr list
+netstat -ano | grep -E ':(8080|3500|3555|50001) .*LISTEN'
+netsh interface ipv4 show excludedportrange protocol=tcp   # Windows
+```
+
+On Windows the last one matters most. Reserved ranges are not in use and nothing
+shows up in `netstat`, yet a bind inside them fails: on this machine TCP
+50000-50059 is reserved and Dapr's default gRPC port is 50001.
+
+Throw the run away if the session retried `dapr run`, killed a process to free a
+port, or went looking at `netsh` or `netstat` after a failed start. The row is
+real work honestly counted; it is just not work the skill asked for, and nobody
+reading `baselines.md` later can tell the difference.
+
 ## 4. Grade it, in a different session
 
 Open a second session, give it the eval case's `expectations` and what the first
