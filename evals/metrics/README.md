@@ -1,0 +1,132 @@
+# Measuring what a skill run costs
+
+A **scenario** is one fixed piece of work a skill is measured on: an existing eval
+case, rerun by hand. `scenarios/` declares them; `baselines.md` records what each
+one cost. The comparison gate (`scripts/metrics/check_session_comparison.py`) asks
+a pull request that changes a skill for before-and-after numbers from the scenario
+that covers it.
+
+Every row is a real session that somebody runs and watches. There is no runner.
+This file is how to take one so that the next person gets a comparable number.
+
+## Before you start
+
+Use **Claude Code**. It is the baseline client: it is what every recorded row was
+taken with, and the only one whose reader has been checked against real logs in
+this repo. `session_metrics.py` also claims to read Codex and GitHub Copilot CLI
+logs — those paths come from the upstream repo and nobody has verified them here.
+Rows from them are welcome in the tables and block nothing, but they are not a
+before-and-after pair with a Claude Code row.
+
+Write `python` on Windows and `python3` on macOS and Linux. Only the commands
+below differ; everything else is the same.
+
+## 1. Build a scratch workspace
+
+**Never measure in a checkout of this repo.** The session would read this repo's
+`AGENTS.md`, its skills and its git history, and every count would be of that
+instead of of the scenario. A run that skipped this step is thrown away, not
+corrected — there is no way to subtract the difference afterwards.
+
+Make an empty folder outside the repo. Into it:
+
+1. Copy the whole `skills/` folder to `.claude/skills/`. Copy all of it, not just
+   the skill under test: skills read shared files from `dapr-shared` through
+   `../dapr-shared/...`, and the review skills read the create skills' REFERENCE
+   files. A partial copy measures a skill that cannot find half of itself.
+2. Copy the eval case's `files` to the same relative paths they have in this repo.
+   The prompts name those paths, so they have to match. For
+   `review-determinism-dotnet` that means
+   `evals/review-workflow-determinism/files/order-fulfillment-dotnet/...`.
+
+Note the commit you copied from: `git -C <repo> rev-parse --short HEAD`. It goes
+in the row, and the gate uses it to decide whether the baseline is still current.
+
+### Make sure you are measuring the skill you think you are
+
+Two ways to measure the wrong version, both of which produce a row that looks
+perfectly normal:
+
+- **A stale copy.** Build the scratch workspace fresh for every measurement, from
+  a clean checkout at the commit you are recording. Never reuse yesterday's
+  scratch folder, and never copy from a worktree with uncommitted edits — the
+  commit in the row would then describe something the session did not read. If
+  `git status` in the repo is not clean, either commit first or measure elsewhere.
+- **An installed plugin shadowing the copy.** If `dapr-skills` is installed in
+  Claude Code from the marketplace, the session can load *that* version instead of
+  your copy — a published release, not your working tree. Remove it for the
+  measurement (`/plugin`, then uninstall `dapr-skills@diagrid-labs`), or run the
+  measurement under a profile that does not have it.
+
+  The row tells you which one was loaded: the `plugin` cell prints `-` for a copied
+  working tree and a version number such as `1.35.0` for an installed plugin. If
+  you meant to measure the working tree and see a version, the run is void.
+
+## 2. Run one arm, alone
+
+Start Claude Code in the scratch folder. Paste the scenario's prompt — the one
+belonging to the `eval` id in the scenario file, read from its `prompt_source` —
+and let the session finish. Then stop.
+
+One arm per session. Not the control and the variant, not the run and its grading,
+not two scenarios back to back. `session_metrics.py` counts everything the session
+did, including every subagent, so a session that does two things reports their sum
+and the number means nothing.
+
+## 3. Take the row
+
+From the scratch folder, as soon as the session ends:
+
+```shell
+python <repo>/scripts/metrics/session_metrics.py --latest
+```
+
+`--latest` means the newest session **for the current directory**, so it has to be
+run from the scratch folder, not from the repo.
+
+**Check the row before you keep it.** Two cells say whether you measured what you
+think you measured:
+
+- **`skills` must name the skill and a non-zero byte count.** `none (0)` means the
+  session never loaded the skill — it answered out of its own knowledge, or the
+  copy in step 1 was wrong. The numbers are real but they are not a measurement of
+  this skill. Throw the run away.
+- **`user turns` must be at least 1.** A zero means the session was driven
+  non-interactively, which is not the thing being measured.
+- **`plugin` must be `-`** when you are measuring a copied working tree. A version
+  number there means an installed plugin was loaded instead of your copy, and the
+  row describes a published release.
+
+Provenance for a working-tree run comes from the `commit` column in
+`baselines.md`, which is why step 1 insists the checkout be clean.
+
+## 4. Grade it, in a different session
+
+Open a second session, give it the eval case's `expectations` and what the first
+session produced, and record whether it met them.
+
+Cost and score are separate measurements and the gate only carries cost. A cheaper
+arm that stopped meeting the expectations is a worse arm, and nothing in the table
+will tell you that — only the grading will.
+
+## 5. Record it
+
+Append one row to the scenario's table in [`baselines.md`](baselines.md). The file
+is append-only: add rows, never edit or delete them. Past the ten measured columns,
+fill in the client version, the model, the commit from step 1, and today's date. A
+row without those cannot be reproduced and is not evidence.
+
+## Using a baseline in a pull request
+
+When the gate asks for rows and `baselines.md` already holds one for that scenario,
+measured at a commit where nothing the scenario covers has changed, you only need
+to measure your branch. Paste that one row under a `### Scenario: <scenario-id>`
+heading in the pull request description; the gate finds the baseline itself.
+
+Say in the description which baseline row you are comparing against and the commit
+it was taken at. The gate does not need it — a reviewer does, because otherwise the
+description shows one number where they expect two.
+
+If the gate refuses the baseline it says why: stale, not an ancestor of the merge
+base, or git could not answer. Each has a different fix, and the message names
+which one it was.
