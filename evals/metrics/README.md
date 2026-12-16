@@ -80,6 +80,11 @@ the skill.
 `session_metrics.py` reads `CLAUDE_CONFIG_DIR` too, so set it for the measuring
 command as well and `--latest` finds the session.
 
+A fresh profile has no credentials, so the first session in it asks you to sign
+in. Sign in — a copy of your credentials file is a second copy of a secret on
+disk, and the sign-in is once per profile, not once per measurement. Keep the
+profile beside the scratch workspace and reuse it for that scenario's runs.
+
 ## 2. Run one arm, alone
 
 Start Claude Code in the scratch folder. Paste the scenario's prompt — the one
