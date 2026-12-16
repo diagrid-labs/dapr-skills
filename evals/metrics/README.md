@@ -133,6 +133,22 @@ first build that downloads a dependency tree adds minutes to `wall time` and
 nothing to the other columns, so a cold row and a warm row are not comparable
 on time even though every other cell is.
 
+## How much a row varies
+
+The same scenario, measured twice on one commit with one client and one model,
+came out at 963,203 tokens in and 570,957 — about 70% apart, with wall time
+4m 13s against 1m 53s. Nothing failed in either run.
+
+So one row is a sample, not a measurement of the skill, and a before-and-after
+pair that differs by less than this says nothing about the change that produced
+it. When a comparison matters, measure twice. When a pull request's pair shows a
+difference that would change a decision, measure again before acting on it.
+
+The `failed` column will not warn you about this. It counts tool calls that
+returned an error, not commands that failed inside a successful call: a `cd` that
+failed in a `;`-chained command, with the rest of the chain still running, leaves
+the column reading 0.
+
 ## 4. Grade it, in a different session
 
 Open a second session, give it the eval case's `expectations` and what the first
