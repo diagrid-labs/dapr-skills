@@ -8,6 +8,7 @@ A pull request the gate applies to appends its own branch ("after") row here, in
 
 | client | model | plugin | tokens in | tokens out | model requests | tool calls (all / diagrid / failed / repeated) | user turns | skills (bytes) | wall time | client version | model | commit | date |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| claude-code 2.1.348 | claude-opus-5-5 | - | 482,104 | 10,352 | 7 | 9 / 0 / 0 / 0 | 0 | create-workflow-dotnet (9,431) | 2m 05s | 2.1.348 | claude-opus-5-5 | 147c3c6 | 2026-12-16 |
 
 ## create-workflow-java
 
