@@ -260,6 +260,31 @@ The engine in `skills/create-diagram/engine/` comes from the newest dapr/docs re
 4. Set `skill` in `engine/VERSION` to the current plugin version (`setup.mjs` compares it) and update `source` there and in `engine/NOTICE` with the branch and commit.
 5. Run `node --test "scripts/test/*.test.mjs"` and `node scripts/validate-skills.mjs`.
 
+## Refreshing the metrics scripts
+
+`scripts/metrics/` holds `session_metrics.py` and its tests, copied from `diagridio/diagrid-ai` (`scripts/session_metrics.py` and `scripts/test_session_metrics.py`, branch `main`). `NOTICE` there records the commit and the copy date; `LICENSE-APACHE-2.0` is the source's licence. To refresh them:
+
+1. Copy both files from the newest `main` commit, byte for byte.
+2. Re-apply the one local change: `dapr-skills` joins the `diagrid|catalyst-ai` alternation in `PLUGIN_VERSION` and `PLUGIN_SKILL`, with the comment line above them. Leave `PLUGIN_TOOL` alone. The `test_dapr_skills_plugin_path` checks stay in the test file.
+3. Keep `COLUMNS`, `HEADER`, `DIVIDER` and `row()` byte-identical with diagrid-ai, so a row from either repo fits the same table.
+4. Update the commit and date in `NOTICE`, then run `python scripts/metrics/test_session_metrics.py`.
+
+Nothing in `scripts/metrics/` may be referenced from `skills/`, because installers copy skill folders to users.
+
+### Scenarios
+
+`evals/metrics/scenarios/` holds one JSON file per scenario: a fixed, named piece of work a skill is measured on, which is an existing eval case rerun by hand. Every key is required:
+
+| Key | Meaning |
+|---|---|
+| `id` | Lowercase and hyphenated, and equal to the file's stem. |
+| `skill` | The folder under `skills/` the scenario measures. |
+| `eval` | The `id` of the case in `prompt_source` whose prompt the scenario runs. |
+| `covers` | Glob patterns matched against the paths a pull request changes. A change that matches one needs before-and-after rows for this scenario. |
+| `prompt_source` | The eval suite that holds the case, such as `evals/create-workflow-java/evals.json`. |
+
+No two scenarios may list the same `skills/<skill>/...` pattern for a skill a scenario measures. Patterns under `skills/dapr-shared/` may repeat, because those templates serve several scenarios, and a change that matches several scenarios needs rows from only one of them. `node scripts/validate-skills.mjs` fails when a scenario names a skill folder or eval id that does not exist.
+
 ## Supported tools
 
 These skills follow the [Agent Skills specification](https://agentskills.io/home) and are compatible with AI coding assistants that support it, including:

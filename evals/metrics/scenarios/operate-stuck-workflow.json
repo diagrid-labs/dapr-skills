@@ -1,0 +1,10 @@
+{
+  "id": "operate-stuck-workflow",
+  "skill": "operate-workflow",
+  "eval": 3,
+  "covers": [
+    "skills/operate-workflow/**",
+    "skills/dapr-shared/prereq-check-dapr-cli.md"
+  ],
+  "prompt_source": "evals/operate-workflow/evals.json"
+}

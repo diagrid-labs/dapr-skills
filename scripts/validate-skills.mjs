@@ -27,6 +27,7 @@ import {
 import { checkReportExampleCounts } from './lib/review-validation.mjs';
 import { checkFamilyVocabulary, checkFamilyVocabularyLinks } from './lib/family-validation.mjs';
 import { checkVersionPins } from './lib/version-validation.mjs';
+import { checkMetricsScenarios } from './lib/metrics-validation.mjs';
 import {
   checkVerifyRuns,
   checkDeclaredTools,
@@ -103,6 +104,7 @@ report('authoring: create skills declare Write and Edit', checkDeclaredTools(ski
 report('authoring: create skills point at their review skills', checkReviewCrossLinks(skillsDir));
 report('authoring: shared reference files are linked', checkNoOrphanedShared(skillsDir));
 report('authoring: CLAUDE.md imports AGENTS.md and does not duplicate it', checkClaudeMdImports(repoRoot));
+report('metrics: scenarios name a real skill and eval', checkMetricsScenarios(repoRoot));
 
 if (!skipInstall) {
   const tmp = mkdtempSync(join(tmpdir(), 'skills-install-'));
