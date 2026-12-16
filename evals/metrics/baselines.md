@@ -38,3 +38,4 @@ A pull request the gate applies to appends its own branch ("after") row here, in
 | client | model | plugin | tokens in | tokens out | model requests | tool calls (all / diagrid / failed / repeated) | user turns | skills (bytes) | wall time | client version | model | commit | date |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | claude-code 2.1.347 | claude-opus-5-5 | - | 225,375 | 2,530 | 4 | 7 / 0 / 0 / 0 | 0 | review-workflow-determinism (3,784) | 0m 26s | 2.1.347 | claude-opus-5-5 | 147c3c6 | 2026-12-16 |
+| claude-code 2.1.348 | claude-opus-5-5 | - | 227,004 | 3,427 | 4 | 12 / 0 / 0 / 0 | 0 | review-workflow-determinism (3,821) | 0m 30s | 2.1.348 | claude-opus-5-5 | 147c3c6 | 2026-12-16 |
