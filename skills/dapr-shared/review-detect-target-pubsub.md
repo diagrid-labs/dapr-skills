@@ -12,7 +12,7 @@ Probe the project root (or the user-specified scope folder) for the markers belo
 | The same, plus an AppHost project referencing `CommunityToolkit.Aspire.Hosting.Dapr` | `aspire` (treat as `dotnet` plus Aspire-specific notes) |
 | `pyproject.toml` / `requirements*.txt` with `dapr`, an extra such as `dapr[fastapi]` or `dapr[grpc]` (1.19 and later), or the pre-1.19 `dapr-ext-fastapi` / `dapr-ext-grpc` packages | `python` |
 | `pom.xml` that depends on `io.dapr.spring` (the `dapr-spring-boot-starter` or the `dapr-spring-bom`) or on `io.dapr:dapr-sdk`, in a scope with `.java` files, and that uses Spring Boot: the `io.dapr.spring` starter or BOM, a `spring-boot-starter-parent` parent, or an `org.springframework.boot` dependency (the `spring-boot-maven-plugin` alone does not count) | `java` |
-| `package.json` that lists `@dapr/dapr` in its own `dependencies` (not `devDependencies`), in a scope with `.ts` files | `typescript` |
+| `package.json` that lists `@dapr/dapr` in its own `dependencies` (not `devDependencies`), with `.ts` files whose nearest `package.json` is that one | `typescript` |
 
 Also: if a `kind: Subscription` YAML exists and the scope has `.py` files containing `FastAPI(`, the language is `python`.
 
@@ -34,13 +34,13 @@ The stop sentence is, for Gradle: "Gradle projects are not supported by the Java
 The TypeScript marker follows the same three decisions as `review-detect-target.md`, so every review reaches the same answer:
 
 - Only a `dependencies` entry counts. `@dapr/dapr` under `devDependencies`, or present only because another package depends on it, is not a match.
-- A `tsconfig.json` is not required, but `.ts` files are. A `package.json` that lists `@dapr/dapr` with only `.js` files in scope (ignoring `node_modules/`, `dist/` and `*.d.ts`) is a JavaScript project, which is not supported. If no other marker above is present, stop the review without applying any rule and emit the "Nothing to review" report from [`review-report-format.md`](review-report-format.md) exactly as that template shows (the skill's heading, `Target:` the scope root, `Found: 0 critical, 0 warnings, 0 suggestions, 0 to verify`), with these fixed parts:
+- A `tsconfig.json` is not required, but `.ts` files are. A `package.json` that lists `@dapr/dapr` with no `.ts` file whose nearest `package.json` is that one (ignoring `node_modules/`, `dist/` and `*.d.ts`) and only `.js` files is a JavaScript project, which is not supported. If no other marker above is present, stop the review without applying any rule and emit the "Nothing to review" report from [`review-report-format.md`](review-report-format.md) exactly as that template shows (the skill's heading, `Target:` the scope root, `Found: 0 critical, 0 warnings, 0 suggestions, 0 to verify`), with these fixed parts:
   - `Language: typescript`
   - `Nothing to review: JavaScript projects without TypeScript sources are not supported by the TypeScript review checklists; the checklists assume .ts files and the @dapr/dapr SDK.`
   - `## Next steps` with exactly one bullet: `- The TypeScript review checklists cover .ts projects that list @dapr/dapr in dependencies; create-workflow-typescript shows that layout.`
 
   If a marker above is also present, add the folder to `skipped` with the same sentence as the reason, leave it out of every file list, and continue with the supported target. A project with both `.js` and `.ts` files is `typescript`; only the `.ts` files are listed.
-- Several `package.json` files (a monorepo) are judged one file at a time: a `.ts` file belongs to the nearest `package.json` above it, and only counts when that file passes the marker above. A workspace root that lists `@dapr/dapr` does not pull in a package folder whose own `package.json` does not. The folder of a package whose own `package.json` does not match goes into `skipped` with the reason "nearest package.json does not list @dapr/dapr in dependencies". Several matching packages in one scope are one `typescript` review.
+- Several `package.json` files (a monorepo) are judged one file at a time: a `.ts` file belongs to the nearest `package.json` above it, and only counts when that file passes the marker above. A workspace root that lists `@dapr/dapr` does not pull in a package folder whose own `package.json` does not. The folder of a package whose own `package.json` does not match goes into `skipped` with the reason "nearest package.json does not list @dapr/dapr in dependencies". A `.ts` file with no `package.json` above it (within the scope root or higher) is out of scope: it is left out of every file list and not added to `skipped`, because no package can list the SDK for it. Several matching packages in one scope are one `typescript` review.
 
 If no marker is found, stop the review and tell the user the target is not a recognized Dapr pub/sub project.
 
