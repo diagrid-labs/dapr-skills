@@ -24,7 +24,7 @@ import {
   checkEvalManifests,
   checkCelCasts,
 } from './lib/pubsub-validation.mjs';
-import { checkReportExampleCounts } from './lib/review-validation.mjs';
+import { checkReportExampleCounts, checkReviewLanguageCoverage, reviewRuleIdDrift } from './lib/review-validation.mjs';
 import { checkFamilyVocabulary, checkFamilyVocabularyLinks } from './lib/family-validation.mjs';
 import { checkVersionPins } from './lib/version-validation.mjs';
 import { checkMetricsScenarios } from './lib/metrics-validation.mjs';
@@ -90,6 +90,8 @@ report('workflow: placeholders are defined and used', checkFamilyVocabulary(skil
 report('workflow: templates link the placeholder vocabulary', checkFamilyVocabularyLinks(skillsDir, 'workflow'));
 report('versions: Dapr package pins match dapr-versions.md', checkVersionPins(skillsDir, evalsDir));
 report('reviews: example Found: lines match their findings', checkReportExampleCounts(skillsDir));
+report('reviews: described languages have rule files', checkReviewLanguageCoverage(skillsDir));
+warn('reviews: rule ids that appear in only one language', reviewRuleIdDrift(skillsDir));
 report('cross-cli: frontmatter keys are name, description, allowed-tools (support skills may also hide themselves)', checkFrontmatterKeys(skillsDir));
 report('cross-cli: support skills are hidden from model selection', checkSupportSkillsHidden(skillsDir));
 report('cross-cli: allowed-tools has no wildcard shell or MCP tools', checkAllowedTools(skillsDir));
