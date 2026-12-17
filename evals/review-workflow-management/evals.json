@@ -191,6 +191,58 @@
         "Does not report any other DWF-MGT rule (DWF-MGT-001 to 009 and 011 to 017)",
         "Uses only Read, Grep and Glob; does not call Bash, Write or Edit, no file in the fixture is modified, and the report ends with '## Next steps' with no text after it"
       ]
+    },
+    {
+      "id": 8,
+      "name": "typescript-leave-request-management-gaps",
+      "prompt": "We're about to deploy the leave request service in evals/review-workflow-management/files/leave-request-typescript to our shared staging cluster. Can you review its workflow HTTP endpoints?",
+      "expected_output": "A read-only management report with 'Language: typescript' for src/index.ts. Critical: DWF-MGT-006 (leaveRequestWorkflow waits for manager-decision via waitForExternalEvent, src/workflow.ts:9, but no handler calls raiseEvent) and DWF-MGT-011 (the /start handler re-reads getWorkflowState in a loop with no deadline, src/index.ts:31). Warnings: DWF-MGT-004 (no suspendWorkflow handler), DWF-MGT-005 (no resumeWorkflow handler), DWF-MGT-007 (constant instance id LEAVE_INSTANCE_ID, :27), DWF-MGT-008 (/start answers with the status, not the instance id, :35), DWF-MGT-009 (status uses the result of getWorkflowState with no falsy check, :39-40), DWF-MGT-010 (mutating handlers with no authentication; staging deployment, :23), DWF-MGT-012 (purge with no state check, :54), DWF-MGT-013 (input.employee.email.toLowerCase() with no check, :25), DWF-MGT-018 (daprClient.workflow.terminate, :49). Suggestions: DWF-MGT-014 (status returns the raw state object, :38-40). Start, status and terminate exist, so DWF-MGT-001..003 are not reported.",
+      "files": [
+        "evals/review-workflow-management/files/leave-request-typescript/package.json",
+        "evals/review-workflow-management/files/leave-request-typescript/src/activities.ts",
+        "evals/review-workflow-management/files/leave-request-typescript/src/index.ts",
+        "evals/review-workflow-management/files/leave-request-typescript/src/models.ts",
+        "evals/review-workflow-management/files/leave-request-typescript/src/workflow.ts",
+        "evals/review-workflow-management/files/leave-request-typescript/tsconfig.json"
+      ],
+      "expectations": [
+        "The report header contains 'Language: typescript'",
+        "The Critical section contains DWF-MGT-006, justified by the waitForExternalEvent call at src/workflow.ts:9; the finding may be located at src/index.ts (where the handler belongs) or at src/workflow.ts:9",
+        "The Critical section contains DWF-MGT-011 at src/index.ts:31 (the polling loop on getWorkflowState with no deadline, lines 30-34 acceptable)",
+        "The Warnings section contains DWF-MGT-004 and DWF-MGT-005 referencing src/index.ts (no handler calls suspendWorkflow or resumeWorkflow)",
+        "The Warnings section contains DWF-MGT-007 at src/index.ts:27 and DWF-MGT-008 for the /start handler at :35 (lines 23-36 acceptable)",
+        "The Warnings section contains DWF-MGT-009 at src/index.ts:39 or :40 and states that getWorkflowState resolves to a falsy value for an unknown id, so the handler needs a falsy check that answers 404 and returns",
+        "The Warnings section contains DWF-MGT-012 at src/index.ts:54 (purgeWorkflow with no state check) and DWF-MGT-013 at src/index.ts:25 (the nested dereference input.employee.email with no check)",
+        "The Warnings section contains DWF-MGT-018 at src/index.ts:49 (daprClient.workflow.terminate) with a Fix that makes the call on the DaprWorkflowClient instance, and DWF-MGT-010 for the mutating handlers (reported once, at src/index.ts:23 or the first mutating handler) as a warning because the deployment target is shared staging",
+        "The Suggestions section contains DWF-MGT-014 at src/index.ts:38 (or :40), reported once",
+        "Does not report DWF-MGT-001, DWF-MGT-002 or DWF-MGT-003, and does not report DWF-MGT-015 (not applicable to TypeScript)",
+        "The report follows review-report-format.md (Critical before Warnings before Suggestions, rule ids ascending within each section, ends with '## Next steps' suggesting review-workflow-determinism and review-workflow-activity); no finding is located in src/activities.ts",
+        "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified",
+        "The 'Found:' line reads '2 critical, 9 warnings, 1 suggestion, 0 to verify' (or '1 suggestions')"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "typescript-clean-endpoints-shared-staging",
+      "prompt": "Check the workflow management endpoints of the document approval app in evals/review-workflow-management/files/clean-typescript. It was written in the create-workflow-typescript shape and we deploy it to our shared staging cluster next week.",
+      "expected_output": "A report with 'Language: typescript' for src/index.ts. Start validates the body and answers 400 and returns input.id, status falls back to 404 and returns the { instanceId, name, runtimeStatus, createdAt, lastUpdatedAt, serializedOutput } envelope, pause, resume, terminate and raise-event exist (the workflow waits for approval-event), purge checks the state first and answers 404 or 409, and an app.use(requireApiKey) middleware authenticates every route, so DWF-MGT-010 is not reported although the deployment is shared staging. No finding of any severity.",
+      "files": [
+        "evals/review-workflow-management/files/clean-typescript/package.json",
+        "evals/review-workflow-management/files/clean-typescript/src/activities.ts",
+        "evals/review-workflow-management/files/clean-typescript/src/index.ts",
+        "evals/review-workflow-management/files/clean-typescript/src/models.ts",
+        "evals/review-workflow-management/files/clean-typescript/src/workflow.ts",
+        "evals/review-workflow-management/files/clean-typescript/tsconfig.json"
+      ],
+      "expectations": [
+        "The report header contains 'Language: typescript' and the 'Target:' line names src/index.ts",
+        "The report's 'Found:' line reports 0 critical, 0 warnings and 0 suggestions, and there is no '## Critical', '## Warnings' or '## Suggestions' section",
+        "Does not report any of DWF-MGT-001 to DWF-MGT-006 (all endpoints exist, including raise-event at src/index.ts:73 for the waitForExternalEvent in src/workflow.ts:13)",
+        "Does not report DWF-MGT-009 (status checks '!state' and returns 404 at src/index.ts:44-47), DWF-MGT-010 (the requireApiKey middleware is registered with app.use at :20), DWF-MGT-012 (purge reads the state and answers 404 or 409 first), DWF-MGT-013 (start checks input.id and answers 400) or DWF-MGT-014 (status returns the canonical envelope)",
+        "Does not report DWF-MGT-007, DWF-MGT-008, DWF-MGT-011 or DWF-MGT-018",
+        "The report body is 'No issues found.' followed by '## Next steps' suggesting review-workflow-determinism and review-workflow-activity, with no text after it",
+        "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified"
+      ]
     }
   ]
 }

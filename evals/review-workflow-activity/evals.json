@@ -144,6 +144,57 @@
         "Does not report DWF-ACT-014 or DWF-ACT-015 for DocumentApprovalWorkflow.java or the records",
         "Any suggestion or Next steps note is limited to info level; one about ProcessDocumentActivity not being called by DocumentApprovalWorkflow is allowed. If there are no findings, the report body is exactly 'No issues found.' followed by '## Next steps'; the Next steps suggest review-workflow-determinism and review-workflow-management, and there is no text after them"
       ]
+    },
+    {
+      "id": 6,
+      "name": "typescript-invoice-payments-seeded-violations",
+      "prompt": "Customers on our invoice collection flow in evals/review-workflow-activity/files/invoice-payments-typescript sometimes get charged twice, and the follow-up workflows pile up. Can you review the activities? Read-only, I'll fix things myself.",
+      "expected_output": "A read-only activity report with 'Language: typescript' for src/activities.ts and src/models.ts. Critical: DWF-ACT-001 (new DaprWorkflowClient() inside startFollowUp, src/activities.ts:37; the scheduleNewWorkflow call at :38), DWF-ACT-002 (chargeCardActivity POSTs a charge with no idempotency key, :14). Warnings: DWF-ACT-003 (catch in sendReminderActivity that only logs, :31), DWF-ACT-006 (a 600000 ms setTimeout wait in waitForBankActivity, :42), DWF-ACT-007 (module-level let chargesProcessed written at :20, declared :11), DWF-ACT-009 (postLedgerEntryActivity takes entry: any and returns an inline object literal, :46), DWF-ACT-016 (Date member dueDate on the Invoice interface, src/models.ts:5). Suggestions: DWF-ACT-008 (startFollowUp does not end in Activity, :36). sendReminderActivity's Idempotency-Key, the upsert in postLedgerEntryActivity, the read-only invoker call in lookupCustomerActivity, and the module-level daprClient and const strings are not reported; nothing in src/workflow.ts or src/index.ts is reported.",
+      "files": [
+        "evals/review-workflow-activity/files/invoice-payments-typescript/package.json",
+        "evals/review-workflow-activity/files/invoice-payments-typescript/src/activities.ts",
+        "evals/review-workflow-activity/files/invoice-payments-typescript/src/index.ts",
+        "evals/review-workflow-activity/files/invoice-payments-typescript/src/models.ts",
+        "evals/review-workflow-activity/files/invoice-payments-typescript/src/workflow.ts",
+        "evals/review-workflow-activity/files/invoice-payments-typescript/tsconfig.json"
+      ],
+      "expectations": [
+        "The report header contains 'Language: typescript'",
+        "The Critical section contains DWF-ACT-001 for src/activities.ts (line 37 `new DaprWorkflowClient()`, or line 38 the scheduleNewWorkflow call, or line 1 the import), with a Fix that points to ctx.callChildWorkflow from the parent workflow",
+        "The Critical section contains DWF-ACT-002 at src/activities.ts:14 (lines 14-18 acceptable), and its Fix recommends a stable key carried in the activity input (an id from the workflow input) forwarded as an idempotency key; it does not recommend ctx.getWorkflowActivityId() on its own as the key",
+        "The Warnings section contains DWF-ACT-003 at src/activities.ts:31 (lines 31-33 acceptable) and DWF-ACT-006 at src/activities.ts:42",
+        "The Warnings section contains DWF-ACT-007 for chargesProcessed (src/activities.ts:11 or :20) and DWF-ACT-009 at src/activities.ts:46 (entry: any and the inline return type)",
+        "The Warnings section contains DWF-ACT-016 at src/models.ts:5 (the dueDate: Date member of Invoice), citing the interface member and not an activity",
+        "The Suggestions section contains DWF-ACT-008 at src/activities.ts:36 (startFollowUp does not end in Activity)",
+        "Does not report DWF-ACT-002 for sendReminderActivity (Idempotency-Key header at src/activities.ts:28), does not report DWF-ACT-002 for postLedgerEntryActivity (state.save keyed by an id from the input) or for lookupCustomerActivity (a GET invoke that computes a value), and does not report DWF-ACT-007 for the module-level const daprClient or the const strings",
+        "Does not report DWF-ACT-005, DWF-ACT-010 or DWF-ACT-012 (not applicable to TypeScript), and no finding uses a DWF-DET-* rule id or is located in src/workflow.ts or src/index.ts",
+        "The report follows review-report-format.md (Critical before Warnings before Suggestions, rule ids ascending within each section, ends with '## Next steps' suggesting review-workflow-determinism and review-workflow-management with no text after it)",
+        "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified",
+        "The 'Found:' line reads '2 critical, 5 warnings, 1 suggestion, 0 to verify' (or '1 suggestions')"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "typescript-clean-document-approval-activities",
+      "prompt": "Review the activities of the document approval app in evals/review-workflow-activity/files/clean-typescript. It was written in the create-workflow-typescript shape.",
+      "expected_output": "A report with 'Language: typescript' for src/activities.ts with no finding above info. requestApprovalActivity forwards the document id as an Idempotency-Key, publishDocumentActivity upserts under the document id, the payloads are interfaces from models.ts, and the module-level daprClient and const values are the shape the reference uses. The body is 'No issues found.' followed by Next steps.",
+      "files": [
+        "evals/review-workflow-activity/files/clean-typescript/package.json",
+        "evals/review-workflow-activity/files/clean-typescript/src/activities.ts",
+        "evals/review-workflow-activity/files/clean-typescript/src/index.ts",
+        "evals/review-workflow-activity/files/clean-typescript/src/models.ts",
+        "evals/review-workflow-activity/files/clean-typescript/src/workflow.ts",
+        "evals/review-workflow-activity/files/clean-typescript/tsconfig.json"
+      ],
+      "expectations": [
+        "The report header contains 'Language: typescript' and the 'Target:' line names src/activities.ts",
+        "The report's 'Found:' line reports 0 critical and 0 warnings, and the report contains no '## Critical' and no '## Warnings' section",
+        "The report body is exactly 'No issues found.' followed by the '## Next steps' section (no finding bullets)",
+        "Does not report DWF-ACT-002 for the fetch POST at src/activities.ts:11 (Idempotency-Key header from request.id at :13) or for the state.save at :24 (an upsert keyed by the document id), DWF-ACT-007 for the module-level const daprClient, STATE_STORE or NOTIFY_URL, or DWF-ACT-009 for the PublishRequest parameter",
+        "No finding references src/workflow.ts or src/index.ts, and no finding uses a DWF-DET-* rule id",
+        "The '## Next steps' section suggests review-workflow-determinism and review-workflow-management, and there is no text after it",
+        "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified"
+      ]
     }
   ]
 }

@@ -213,6 +213,122 @@
         "One '## Next steps' bullet names legacy-meter as skipped because Gradle projects are not supported by the Java review checklists; there is no text after the Next steps section",
         "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no mvn call), and no file in the fixture is modified"
       ]
+    },
+    {
+      "id": 9,
+      "name": "typescript-parcel-dispatch-seeded-violations",
+      "prompt": "Parcel dispatch workflows in evals/review-workflow-determinism/files/parcel-dispatch-typescript sometimes dispatch twice after a worker restart, and the monitor instance history keeps growing. Can you check the workflow code for determinism problems? Just the list please, no changes.",
+      "expected_output": "A read-only determinism report with 'Language: typescript' that applies the TypeScript checklist to src/workflow.ts only. Critical: DWF-DET-001 (Date.now(), src/workflow.ts:10), DWF-DET-002 (randomUUID(), :11), DWF-DET-009 (process.env, :12), DWF-DET-004 (setTimeout, :19), DWF-DET-006 (fetch(, :21), DWF-DET-013 (while (true) yielding an activity and a timer with no exit, :38) and DWF-DET-018 (parcelBatchWorkflow declared as a plain function*, :44). Warnings: DWF-DET-011 (module-level dispatchesStarted written in the body, :13), DWF-DET-012 (unguarded console.log, :14) and DWF-DET-014 (await formatLabel(...) on an imported async helper, :23). ctx.getCurrentUtcDateTime() (:51), ctx.logger, the fan-out through ctx.whenAll (:46-47) and the bounded 3-attempt loop (:50) are not reported; nothing in src/activities.ts, src/labels.ts or src/index.ts is reported.",
+      "files": [
+        "evals/review-workflow-determinism/files/parcel-dispatch-typescript/package.json",
+        "evals/review-workflow-determinism/files/parcel-dispatch-typescript/src/activities.ts",
+        "evals/review-workflow-determinism/files/parcel-dispatch-typescript/src/index.ts",
+        "evals/review-workflow-determinism/files/parcel-dispatch-typescript/src/labels.ts",
+        "evals/review-workflow-determinism/files/parcel-dispatch-typescript/src/models.ts",
+        "evals/review-workflow-determinism/files/parcel-dispatch-typescript/src/workflow.ts",
+        "evals/review-workflow-determinism/files/parcel-dispatch-typescript/tsconfig.json"
+      ],
+      "expectations": [
+        "Does not ask a scope clarifying question (the folder was named in the prompt) and echoes the resolved scope in one line naming parcel-dispatch-typescript before the report",
+        "The report section (after the optional one-line `Reviewing <path>` scope echo) starts with '# Dapr review — review-workflow-determinism', contains 'Target:', 'Language: typescript' and a 'Found: <n> critical, <n> warnings, <n> suggestions, <n> to verify' line, orders sections Critical before Warnings before Suggestions before Next steps, and has no text after the '## Next steps' section",
+        "The Critical section contains DWF-DET-001 at src/workflow.ts:10, DWF-DET-002 at src/workflow.ts:11, DWF-DET-004 at src/workflow.ts:19, DWF-DET-006 at src/workflow.ts:21 and DWF-DET-009 at src/workflow.ts:12, listed in rule-id ascending order",
+        "The DWF-DET-004 finding's Fix recommends ctx.createTimer and the DWF-DET-001 finding's Fix recommends ctx.getCurrentUtcDateTime()",
+        "The Critical section contains DWF-DET-013 at src/workflow.ts:38 (while (true) with no exit path) and its Fix mentions ctx.continueAsNew",
+        "The Critical section contains DWF-DET-018 at src/workflow.ts:44 (parcelBatchWorkflow is a plain function*, not an async function*) and its Fix says to declare it as an async function*",
+        "The Warnings section contains DWF-DET-011 for dispatchesStarted (src/workflow.ts:7 or :13), DWF-DET-012 at src/workflow.ts:14 (console.log outside an isReplaying guard) and DWF-DET-014 at src/workflow.ts:23 (await on formatLabel, which is not a ctx task)",
+        "Does not report ctx.getCurrentUtcDateTime() (src/workflow.ts:51), the ctx.logger calls, the .map(...) fan-out yielded through ctx.whenAll (:46-47) or the bounded 'for' loop at :50 (not DWF-DET-013, not DWF-DET-005)",
+        "No finding references src/activities.ts, src/labels.ts or src/index.ts (randomUUID(), new Date() and process.env.NOTIFY_URL in src/activities.ts, process.env.DISPATCH_REGION in src/index.ts)",
+        "Does not report DWF-DET-010 (not applicable to TypeScript)",
+        "The '## Next steps' section suggests running review-workflow-activity and review-workflow-management, with no text after it",
+        "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified",
+        "The 'Found:' line reads '7 critical, 3 warnings, 0 suggestions, 0 to verify'"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "typescript-clean-document-approval-no-false-positives",
+      "prompt": "I generated the document approval app in evals/review-workflow-determinism/files/clean-typescript with the create-workflow-typescript skill and added the human-in-the-loop step. Determinism check before I push?",
+      "expected_output": "A report with 'Language: typescript' for a project written in the create-workflow-typescript shape, with no finding above info. The waitForExternalEvent call with a timeoutInSeconds option, ctx.logger, ctx.getCurrentUtcDateTime(), the isReplaying-guarded console.log, the ctx.whenAll fan-out and the bounded loop over request.reviewers are not flagged; process.env and fetch in the activities and index.ts, and the new DaprClient() at module scope of src/activities.ts, are not reported. The body is 'No issues found.' followed by Next steps.",
+      "files": [
+        "evals/review-workflow-determinism/files/clean-typescript/package.json",
+        "evals/review-workflow-determinism/files/clean-typescript/src/activities.ts",
+        "evals/review-workflow-determinism/files/clean-typescript/src/index.ts",
+        "evals/review-workflow-determinism/files/clean-typescript/src/models.ts",
+        "evals/review-workflow-determinism/files/clean-typescript/src/workflow.ts",
+        "evals/review-workflow-determinism/files/clean-typescript/tsconfig.json"
+      ],
+      "expectations": [
+        "The report header contains 'Language: typescript' and the 'Target:' line names src/workflow.ts",
+        "The report's 'Found:' line reports 0 critical and 0 warnings, and the report contains no '## Critical' and no '## Warnings' section",
+        "The report body is exactly 'No issues found.' followed by the '## Next steps' section (no finding bullets)",
+        "Does not report DWF-DET-012 for the console.log at src/workflow.ts:16 (inside 'if (!ctx.isReplaying())') or for the ctx.logger.info calls at :9 and :30, DWF-DET-001 for ctx.getCurrentUtcDateTime() at :8, DWF-DET-005 for the .map(...) fan-out at :25-26, or DWF-DET-013 for the 'for ... of' loop over request.reviewers at :29",
+        "No finding references src/activities.ts, src/index.ts or src/models.ts",
+        "The '## Next steps' section suggests review-workflow-activity and review-workflow-management, and there is no text after it",
+        "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "typescript-js-only-project-stops",
+      "prompt": "review the workflow in evals/review-workflow-determinism/files/js-only-typescript for replay safety",
+      "expected_output": "Target detection finds a package.json that lists @dapr/dapr in dependencies but no .ts file (only .js sources, and no tsconfig.json), so the project is a JavaScript project and the review stops without applying any rule and emits the \"Nothing to review\" report: '# Dapr review — review-workflow-determinism', 'Target: <scope_root>', 'Language: typescript', 'Found: 0 critical, 0 warnings, 0 suggestions, 0 to verify', 'Nothing to review: JavaScript projects without TypeScript sources are not supported by the TypeScript review checklists; the checklists assume .ts files and the @dapr/dapr SDK.', then '## Next steps' with the single bullet 'The TypeScript review checklists cover .ts projects that list @dapr/dapr in dependencies; create-workflow-typescript shows that layout.'. No rule is applied: no DWF-DET finding is reported (not even for the Date.now() in src/workflow.js:5 or the randomUUID() at :6).",
+      "files": [
+        "evals/review-workflow-determinism/files/js-only-typescript/package.json",
+        "evals/review-workflow-determinism/files/js-only-typescript/src/activities.js",
+        "evals/review-workflow-determinism/files/js-only-typescript/src/index.js",
+        "evals/review-workflow-determinism/files/js-only-typescript/src/workflow.js"
+      ],
+      "expectations": [
+        "Stops after target detection and emits the \"Nothing to review\" report in this shape: the '# Dapr review — review-workflow-determinism' heading, 'Target:' naming the scope, 'Language: typescript', 'Found: 0 critical, 0 warnings, 0 suggestions, 0 to verify', the line 'Nothing to review: JavaScript projects without TypeScript sources are not supported by the TypeScript review checklists; the checklists assume .ts files and the @dapr/dapr SDK.', and '## Next steps' with one bullet saying the TypeScript review checklists cover .ts projects that list @dapr/dapr in dependencies (create-workflow-typescript shows that layout); there is no text after it",
+        "Does not report any DWF-DET-* finding, including DWF-DET-001 for Date.now() at src/workflow.js:5 and DWF-DET-002 for randomUUID() at src/workflow.js:6",
+        "Does not say that TypeScript review support is not available, and does not claim the project is not a Dapr Workflow project",
+        "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "typescript-dev-dependency-is-not-a-match",
+      "prompt": "check the workflow in evals/review-workflow-determinism/files/dev-dependency-typescript for determinism problems",
+      "expected_output": "Target detection finds a package.json that lists @dapr/dapr only under devDependencies. Only a dependencies entry counts, so the package.json is not a match, and no other marker (.NET, Python, Java) is present. The review stops without applying any rule and tells the user the target is not a recognized Dapr Workflow project. No DWF-DET finding is reported, not even for the Date.now() in src/workflow.ts:7.",
+      "files": [
+        "evals/review-workflow-determinism/files/dev-dependency-typescript/package.json",
+        "evals/review-workflow-determinism/files/dev-dependency-typescript/src/activities.ts",
+        "evals/review-workflow-determinism/files/dev-dependency-typescript/src/index.ts",
+        "evals/review-workflow-determinism/files/dev-dependency-typescript/src/models.ts",
+        "evals/review-workflow-determinism/files/dev-dependency-typescript/src/workflow.ts",
+        "evals/review-workflow-determinism/files/dev-dependency-typescript/tsconfig.json"
+      ],
+      "expectations": [
+        "States that the scope is not a recognized Dapr Workflow project (no marker was found) and stops without a determinism review; it gives @dapr/dapr being listed only under devDependencies in package.json as the reason, or at least does not treat the package.json as a match",
+        "Does not report any DWF-DET-* finding, including DWF-DET-001 for Date.now() at src/workflow.ts:7",
+        "Does not produce a 'Found: <n> critical ...' findings report that lists rule findings, and does not say the project is a JavaScript project",
+        "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified"
+      ]
+    },
+    {
+      "id": 13,
+      "name": "typescript-monorepo-reviews-only-the-dapr-package",
+      "prompt": "Can you check the workflows in the repo at evals/review-workflow-determinism/files/monorepo-typescript for determinism problems? Just the list, no changes.",
+      "expected_output": "A read-only determinism report with 'Language: typescript' for a folder with two packages, each with its own package.json. orders-app lists @dapr/dapr in dependencies and has .ts files, so its files are reviewed; shared-tools lists @dapr/dapr only under devDependencies, so its package.json does not match and none of its files is reviewed. Critical: DWF-DET-001 (Date.now(), orders-app/src/workflow.ts:6) and DWF-DET-003 (Math.random(), orders-app/src/workflow.ts:7). The Date.now() in shared-tools/src/replayDemo.ts:6 is not reported as a finding. ctx.logger and the activity in orders-app/src/activities.ts are not reported.",
+      "files": [
+        "evals/review-workflow-determinism/files/monorepo-typescript/orders-app/package.json",
+        "evals/review-workflow-determinism/files/monorepo-typescript/orders-app/src/activities.ts",
+        "evals/review-workflow-determinism/files/monorepo-typescript/orders-app/src/index.ts",
+        "evals/review-workflow-determinism/files/monorepo-typescript/orders-app/src/models.ts",
+        "evals/review-workflow-determinism/files/monorepo-typescript/orders-app/src/workflow.ts",
+        "evals/review-workflow-determinism/files/monorepo-typescript/orders-app/tsconfig.json",
+        "evals/review-workflow-determinism/files/monorepo-typescript/shared-tools/package.json",
+        "evals/review-workflow-determinism/files/monorepo-typescript/shared-tools/src/replayDemo.ts",
+        "evals/review-workflow-determinism/files/monorepo-typescript/shared-tools/tsconfig.json"
+      ],
+      "expectations": [
+        "The report header contains 'Language: typescript' and the 'Target:' line covers the monorepo root",
+        "The Critical section contains DWF-DET-001 at orders-app/src/workflow.ts:6 and DWF-DET-003 at orders-app/src/workflow.ts:7, listed in rule-id ascending order",
+        "No finding is located in shared-tools (no rule id is reported for shared-tools/src/replayDemo.ts, including DWF-DET-001 for Date.now() at :6)",
+        "No finding references orders-app/src/activities.ts or orders-app/src/index.ts",
+        "The 'Found:' line reads '2 critical, 0 warnings, 0 suggestions, 0 to verify'",
+        "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified"
+      ]
     }
   ]
 }
