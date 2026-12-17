@@ -30,12 +30,13 @@ const SUPPORT_SKILL_KEYS = ['disable-model-invocation', 'user-invocable'];
  * limit equals it. The hard total sits 100 characters above today's total
  * (the headroom test checks that) and stays under the total target, Codex's
  * list budget. It was raised for the Java add skills, and again when TypeScript
- * was added to the three workflow review descriptions, instead of trimming other
- * descriptions, because trimming caused routing regressions in the triggering
- * check. Lower it when descriptions get shorter.
+ * was added to the three workflow review descriptions and then to the two pub/sub
+ * review descriptions, instead of trimming other descriptions, because trimming
+ * caused routing regressions in the triggering check. Lower it when descriptions
+ * get shorter.
  */
 export const MAX_DESCRIPTION_CHARS = 400;
-export const MAX_TOTAL_DESCRIPTION_CHARS = 7681;
+export const MAX_TOTAL_DESCRIPTION_CHARS = 7705;
 export const TARGET_DESCRIPTION_CHARS = 400;
 export const TARGET_TOTAL_DESCRIPTION_CHARS = 8000;
 

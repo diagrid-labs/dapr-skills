@@ -85,6 +85,10 @@ test('the repository carries exactly the known rule ids that appear in one langu
       ...only('review-management-typescript.md', 'DWF-MGT-018'),
       ...only('review-pubsub-publishing-java.md', 'DPS-PUB-013', 'DPS-PUB-014'),
       ...only('review-pubsub-subscriptions-java.md', 'DPS-SUB-017', 'DPS-SUB-018', 'DPS-SUB-019', 'DPS-SUB-020'),
+      // TypeScript-only pub/sub rules: publish resolves with { error } on HTTP and throws on
+      // gRPC, so a catch is not the whole failure path; and subscribe must run before start().
+      ...only('review-pubsub-publishing-typescript.md', 'DPS-PUB-015'),
+      ...only('review-pubsub-subscriptions-typescript.md', 'DPS-SUB-021'),
       ...only('review-agent-memory-python.md', ...range('DAG-MEM', 2), ...range('DAG-MEM', 8, 15)),
       ...only('review-agent-observability-python.md', ...range('DAG-OBS', 0), ...range('DAG-OBS', 3), ...range('DAG-OBS', 5), ...range('DAG-OBS', 8), ...range('DAG-OBS', 11, 18)),
       ...only('review-agent-observability-dotnet.md', ...range('DAG-OBS', 9, 10)),
