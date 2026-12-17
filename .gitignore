@@ -10,5 +10,10 @@
 **/target/
 __pycache__/
 
+# npm writes a lockfile when a fixture is installed to check that it compiles. The
+# TypeScript fixtures pin @dapr/dapr in package.json; the lockfile is a by-product of
+# that check, not an input, so it is never committed.
+package-lock.json
+
 # Playwright, installed locally (npm i --no-save) to run the browser tests.
 node_modules/
