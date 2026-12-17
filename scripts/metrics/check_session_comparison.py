@@ -484,6 +484,8 @@ def scenario_verdict(
         "`python3 scripts/metrics/session_metrics.py --latest`, under a heading\n"
         "`### Scenario: <scenario-id>`, labelled main and branch. A row pasted under two scenarios\n"
         "counts for neither, and the same row pasted twice counts once.\n\n"
+        "evals/metrics/README.md is how to take a row that counts: a session that measures a\n"
+        "checkout of this repo, or that never loaded the skill, is thrown away rather than corrected.\n\n"
         "If evals/metrics/baselines.md holds a row for the scenario, measured at a commit where every path the scenario covers\n"
         "matches this PR's base, you can paste only the branch row; that baseline is the before.\n"
         "A baseline for another scenario, or one taken before a path that scenario covers changed, does not count.\n\n"
