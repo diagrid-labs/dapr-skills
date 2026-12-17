@@ -1,6 +1,6 @@
 ---
 name: review-workflow-activity
-description: Read-only audit of Dapr Workflow activities in .NET, Python and Java for idempotency, retries, error boundaries and conventions, with DWF-ACT-NNN findings. Use for "review workflow activities" or "audit Dapr activities".
+description: Read-only audit of Dapr Workflow activities in .NET, Python, Java and TypeScript for idempotency, retries, error boundaries and conventions, with DWF-ACT-NNN findings. Use for "review workflow activities" or "audit Dapr activities".
 allowed-tools:
   - Read
   - Grep
@@ -23,6 +23,7 @@ You MUST follow these phases in strict order. Do not load files outside the agre
    - `dotnet` or `aspire` → [`../dapr-shared/review-activity-dotnet.md`](../dapr-shared/review-activity-dotnet.md)
    - `python` → [`../dapr-shared/review-activity-python.md`](../dapr-shared/review-activity-python.md)
    - `java` → [`../dapr-shared/review-activity-java.md`](../dapr-shared/review-activity-java.md)
+   - `typescript` → [`../dapr-shared/review-activity-typescript.md`](../dapr-shared/review-activity-typescript.md)
 4. **Scan** — For each activity file in scope, apply every rule from the loaded checklist using `Grep` and `Read`. For each match, capture `file:line`, the rule id, and a short evidence snippet. Confirm the match is inside an activity body (see "Cross-reference" in each checklist) before promoting it from "Please verify" to a graded severity.
 5. **Report** — Format every finding using the canonical template from [`../dapr-shared/review-report-format.md`](../dapr-shared/review-report-format.md). Group by severity, then rule id, then file path.
 6. **Show final message** — Your last output is the report. Do not append a summary or next-action prompt other than the `## Next steps` block defined by the report format. Clarifying questions are always allowed during the review (see the report format); once answered, the report is still your last output.
@@ -43,6 +44,7 @@ The full rule list, including detection patterns, severities, and suggested fixe
 - [.NET / Aspire rules](../dapr-shared/review-activity-dotnet.md) — `DWF-ACT-001` … `DWF-ACT-012`
 - [Python rules](../dapr-shared/review-activity-python.md) — `DWF-ACT-001` … `DWF-ACT-011`
 - [Java rules](../dapr-shared/review-activity-java.md) — `DWF-ACT-001` … `DWF-ACT-015` (`DWF-ACT-005`, `-008` and `-012` do not apply)
+- [TypeScript rules](../dapr-shared/review-activity-typescript.md) — `DWF-ACT-001` … `DWF-ACT-011` plus `DWF-ACT-016` (`DWF-ACT-005`, `-010` and `-012` do not apply)
 
 Rule ids are stable across releases. New rules append; deprecated rule ids are reserved.
 

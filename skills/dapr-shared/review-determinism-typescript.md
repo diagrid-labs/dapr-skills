@@ -1,0 +1,42 @@
+# Determinism Checklist — TypeScript
+
+Apply each rule below to every file in `workflow_files` produced by `review-detect-target.md`. The "scope" of every rule is the body of a workflow function — an `async function*` typed `TWorkflow` whose first parameter is a `WorkflowContext` — plus any helper it calls. Findings inside activity functions (first parameter `WorkflowActivityContext`) are out of scope for this skill.
+
+Rule source: see [`../create-workflow-typescript/REFERENCE.md`](../create-workflow-typescript/REFERENCE.md) — sections "Workflow determinism", "SDK gotchas to know before you extend this app" and the one listing what the pinned `@dapr/dapr` adds. The SDK version is pinned in [`dapr-versions.md`](dapr-versions.md).
+
+| Rule id | Severity | What to detect (regex / pattern in workflow scope) | Why it fails | Suggested fix |
+| --- | --- | --- | --- | --- |
+| DWF-DET-001 | critical | `new Date\(`, `Date\.now\(` | A wall-clock read returns a different value on every replay, so the body takes a different branch or passes different input than the history recorded. | Use `ctx.getCurrentUtcDateTime()`. |
+| DWF-DET-002 | critical | `crypto\.randomUUID\(`, `randomUUID\(`, a `uuid` or `nanoid` package call | A fresh identifier per replay breaks deterministic history matching. | Use `ctx.newGuid()`, the replay-safe GUID, or generate the id in an activity and return it. |
+| DWF-DET-003 | critical | `Math\.random\(`, `crypto\.getRandomValues\(`, `crypto\.randomBytes\(` | Random sources produce a different value per replay. | Generate the value in an activity and return it as the activity output. |
+| DWF-DET-004 | critical | `setTimeout\(`, `setInterval\(`, `await new Promise\(` wrapping a `setTimeout`, or a `sleep(` helper | Sleeping records nothing in the history: the wait repeats on every replay and is lost when the app restarts. | Use `yield ctx.createTimer(<seconds>)`. |
+| DWF-DET-005 | critical | `Promise\.all\(`, `Promise\.race\(`, `Promise\.allSettled\(`, `setImmediate\(`, `worker_threads`, `child_process` | Work started this way escapes the workflow scheduler: it is invisible to the history and runs again on every replay. | Build the tasks with `ctx.callActivity(...)` and wait with `yield ctx.whenAll(tasks)` or `yield ctx.whenAny(tasks)`. |
+| DWF-DET-006 | critical | `fetch\(`, `axios\.`, `https?\.request\(`, `new DaprClient\(`, or any `daprClient\.` call (state, secrets, pub/sub, bindings, invoker, jobs) in the workflow body | Direct network I/O is non-deterministic and runs once per replay. | Move the call into an activity; the workflow body only yields `ctx.*` tasks. |
+| DWF-DET-007 | critical | `from "fs"`, `require\("fs"\)`, `fs/promises`, `fs\.`, `readFileSync`, `writeFileSync` | File I/O is non-deterministic and runs once per replay. | Move the call into an activity. |
+| DWF-DET-008 | critical | A database or cloud client in the workflow body: `pg`, `mysql2?`, `mongodb`, `redis`, `ioredis`, `prisma`, `knex`, `typeorm`, `@aws-sdk/`, `@azure/` | Database calls are side-effecting and return a different result between the original run and a replay. | Move the call into an activity. |
+| DWF-DET-009 | critical | `process\.env`, `dotenv`, or a configuration object read in the workflow body | Configuration can change between the original run and a replay, for example after a redeploy, so the body diverges from the recorded history. | Pass the value in the workflow input, or read it inside an activity. |
+| DWF-DET-011 | warning | A module-level `let` or `var`, or a module-level object, array, `Map` or `Set`, that the workflow body writes | Module state lives in the worker process, so it survives every replay and is shared by every instance that worker runs. | Keep state in local variables inside the generator, and carry it in the input, an activity output, or the `ctx.continueAsNew(...)` input. |
+| DWF-DET-012 | warning | `console\.(log\|error\|warn\|info)\(` in the workflow body that is not inside an `if (!ctx.isReplaying())` guard | Logged again on every replay, multiplying log volume and confusing diagnostics. | Use `ctx.logger`, which writes only while the body is not replaying, or wrap the call in `if (!ctx.isReplaying())`. |
+| DWF-DET-013 | critical | `while (true)`, `for (;;)`, or a loop whose condition never changes, that yields activities, child workflows or timers and has no exit path. Bounded loops (retry up to N times, a loop over an input array) are fine. | Eternal loops grow the workflow history without bound and eventually exceed state-store limits. | Handle one iteration per execution and end it with `ctx.continueAsNew(nextInput, true)` followed by `return`, as the monitor pattern does. |
+| DWF-DET-014 | warning | `await` in the workflow body on anything that is not a `ctx.*` task: a bare promise, an imported async helper, or an activity function called directly | The body is an `async function*`. An awaited promise runs outside the workflow scheduler, is absent from the history, and runs again on every replay. | Yield the task instead — `yield ctx.callActivity(...)`, `yield ctx.createTimer(...)`, `yield ctx.whenAll(...)`. |
+| DWF-DET-015 | info | `performance\.now\(`, `process\.hrtime\(` | Timing measurements drift between the original run and a replay. | Capture timestamps with `ctx.getCurrentUtcDateTime()` at boundaries instead. |
+| DWF-DET-018 | critical | A workflow function in scope — annotated `TWorkflow`, or taking a `WorkflowContext` as its first parameter — declared as a plain `function*`, or as an `async function` that is not a generator | The runtime dispatches on `Symbol.asyncIterator`, which only an `async function*` implements. `TWorkflow`'s declared type says `Generator`, so a sync generator compiles under `strict` and then does not execute correctly. | Declare the workflow as `async function* (ctx: WorkflowContext, input: T)`. |
+
+## Not applicable
+
+- DWF-DET-010 (hash iteration order) — ECMAScript fixes the iteration order of every built-in collection: `Map`, `Set` and arrays iterate in insertion order, and `Object.keys` returns integer-like keys in ascending order followed by the rest in insertion order. A loop over a JavaScript collection cannot reorder between the original run and a replay the way a .NET `Dictionary` or a Python `set` can, so the rule would only ever fire on correct code. A collection built by non-deterministic code is reported under the rule that makes it non-deterministic.
+
+## Confidence notes
+
+- DWF-DET-002 — `ctx.newGuid()` is the safe API; never report it. An id read from the workflow input, or returned by an activity, is fine.
+- DWF-DET-005 — A `.map(...)` that builds an array of `ctx.callActivity(...)` tasks and yields it through `ctx.whenAll(...)` is the fan-out pattern, not this rule. Report only work the scheduler cannot see.
+- DWF-DET-006 — `new DaprClient()` at module scope of an activity file is where it belongs. Report it only when the construction or the call sits in the workflow body. A type imported from `@dapr/dapr` for an annotation is not a call.
+- DWF-DET-009 — `process.env` read in the app's wiring (`index.ts`) is out of scope; the SDK itself reads `DAPR_GRPC_PORT` and friends from the environment. Report it only inside the workflow body.
+- DWF-DET-012 — `ctx.logger.*` satisfies the rule: do not report it, not even under "Please verify". A `console.*` call inside `if (!ctx.isReplaying())` also satisfies it.
+- DWF-DET-013 — Report as critical only when the loop is clearly unbounded (`while (true)`, `for (;;)`, a condition that is never updated). For loops whose bound depends on runtime data, emit as "Please verify". Also flag, as part of this rule, any `yield ctx.*` scheduled after `ctx.continueAsNew(...)` on the same path: the workflow must complete immediately after it.
+- DWF-DET-014 — A `try` / `catch` around `yield ctx.callActivity(...)` is the saga pattern and is not a finding. Cite the `await` line.
+- DWF-DET-018 — Cite the function's declaration line. An `async function*` with a `: any` return annotation is correct: the reference uses that annotation deliberately, because `TWorkflow`'s declared return type does not line up with what a generator needs under `strict` mode.
+
+## Cross-reference
+
+If a rule trips inside a helper function, confirm the helper is reachable from a registered workflow function before reporting it. Pure helpers that the workflow never calls are out of scope. Code in activity files is out of scope for this skill: non-deterministic code is expected there.
