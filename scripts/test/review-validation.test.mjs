@@ -1,12 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkReviewLanguageCoverage, reviewRuleIdDrift } from '../lib/review-validation.mjs';
+import { countFindings, checkReportExampleCounts, checkReviewLanguageCoverage, reviewRuleIdDrift } from '../lib/review-validation.mjs';
 
 const REAL_SKILLS = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'skills');
+
+// Writes a map of relative path -> content into a temp directory.
+function fixtureFiles(files) {
+  const dir = mkdtempSync(join(tmpdir(), 'review-validation-'));
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = join(dir, rel);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content);
+  }
+  return dir;
+}
 
 const SUFFIX_LABEL = { dotnet: '.NET', python: 'Python', java: 'Java', typescript: 'TypeScript' };
 
@@ -58,6 +69,8 @@ test('JavaScript does not count as naming Java, and .NET is matched after its do
 });
 
 test('the repository carries exactly the known rule ids that appear in one language only', () => {
+  const range = (prefix, from, to = from) =>
+    Array.from({ length: to - from + 1 }, (_, i) => `${prefix}-${String(from + i).padStart(3, '0')}`);
   const only = (file, ...ids) => ids.map((id) => `${file} -> rule id ${id} appears in only one language`);
   assert.deepEqual(
     reviewRuleIdDrift(REAL_SKILLS).sort(),
@@ -67,6 +80,12 @@ test('the repository carries exactly the known rule ids that appear in one langu
       ...only('review-management-java.md', 'DWF-MGT-016', 'DWF-MGT-017'),
       ...only('review-pubsub-publishing-java.md', 'DPS-PUB-013', 'DPS-PUB-014'),
       ...only('review-pubsub-subscriptions-java.md', 'DPS-SUB-017', 'DPS-SUB-018', 'DPS-SUB-019', 'DPS-SUB-020'),
+      ...only('review-agent-memory-python.md', ...range('DAG-MEM', 2), ...range('DAG-MEM', 8, 15)),
+      ...only('review-agent-observability-python.md', ...range('DAG-OBS', 0), ...range('DAG-OBS', 3), ...range('DAG-OBS', 5), ...range('DAG-OBS', 8), ...range('DAG-OBS', 11, 18)),
+      ...only('review-agent-observability-dotnet.md', ...range('DAG-OBS', 9, 10)),
+      ...only('review-agent-orchestration-python.md', ...range('DAG-ORCH', 1), ...range('DAG-ORCH', 6), ...range('DAG-ORCH', 8), ...range('DAG-ORCH', 10, 14)),
+      ...only('review-agent-tools-python.md', ...range('DAG-TOOL', 9, 10), ...range('DAG-TOOL', 16, 18)),
+      ...only('review-agent-tools-dotnet.md', ...range('DAG-TOOL', 14, 15)),
     ].sort(),
   );
 });
@@ -96,4 +115,105 @@ test('advisory: a language may omit a sibling rule when it says so', () => {
     },
   });
   assert.deepEqual(reviewRuleIdDrift(dir), []);
+});
+
+const report = ({ found, body }) => `# Dapr review — review-x\n\nFound: ${found}\n\n${body}\n## Next steps\n- Run the next skill.\n`;
+
+test('countFindings counts findings per section and stops at Next steps', () => {
+  const text = [
+    '## Critical',
+    '- [DPS-PUB-001] `a.cs:1` — one',
+    '- [DPS-PUB-002] `a.cs:2` — two',
+    '## Warnings',
+    '- [DPS-PUB-006] `a.cs:3` — three',
+    '## Next steps',
+    '- [DPS-PUB-999] this bullet is after the report and must not count',
+  ].join('\n');
+  assert.deepEqual(countFindings(text), [2, 1, 0, 0]);
+});
+
+test('countFindings does not bleed into a following example', () => {
+  const text = [
+    '## Critical',
+    '- [DPS-PUB-001] `a.cs:1` — one',
+    '## Next steps',
+    '- next',
+    '',
+    '## Python worked example',
+    '## Critical',
+    '- [DPS-PUB-004] `b.py:7` — belongs to the next example',
+  ].join('\n');
+  assert.deepEqual(countFindings(text), [1, 0, 0, 0]);
+});
+
+test('countFindings counts two findings sharing a rule id as two', () => {
+  const text = ['## Critical', '- [DPS-PUB-004] `a.py:1` — one', '- [DPS-PUB-004] `a.py:2` — two', '## Next steps'].join('\n');
+  assert.deepEqual(countFindings(text), [2, 0, 0, 0]);
+});
+
+test('checkReportExampleCounts passes when every example agrees with its bullets', (t) => {
+  const dir = fixtureFiles({
+    'review-thing/REFERENCE.md': report({
+      found: '1 critical, 2 warnings, 0 suggestions, 1 to verify',
+      body: [
+        '## Critical',
+        '- [DWF-DET-001] `a.cs:1` — x',
+        '## Warnings',
+        '- [DWF-DET-002] `a.cs:2` — y',
+        '- [DWF-DET-003] `a.cs:3` — z',
+        '## Please verify',
+        '- [DWF-DET-004] `a.cs:4` — q',
+      ].join('\n'),
+    }),
+  });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(checkReportExampleCounts(dir), []);
+});
+
+test('checkReportExampleCounts reports a Found line that undercounts its bullets', (t) => {
+  const dir = fixtureFiles({
+    'review-thing/REFERENCE.md': report({
+      found: '1 critical, 1 warnings, 0 suggestions, 0 to verify',
+      body: ['## Critical', '- [DWF-DET-001] `a.cs:1` — x', '## Warnings', '- [DWF-DET-002] `a.cs:2` — y', '- [DWF-DET-003] `a.cs:3` — z'].join('\n'),
+    }),
+  });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const failures = checkReportExampleCounts(dir);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /says 1 warnings, 2 printed/);
+});
+
+test('checkReportExampleCounts reports every mismatched column', (t) => {
+  const dir = fixtureFiles({
+    'review-thing/REFERENCE.md': report({
+      found: '0 critical, 0 warnings, 0 suggestions, 0 to verify',
+      body: ['## Critical', '- [DWF-DET-001] `a.cs:1` — x', '## Suggestions', '- [DWF-DET-002] `a.cs:2` — y'].join('\n'),
+    }),
+  });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const failures = checkReportExampleCounts(dir).join('\n');
+  assert.match(failures, /says 0 critical, 1 printed/);
+  assert.match(failures, /says 0 suggestions, 1 printed/);
+});
+
+test('checkReportExampleCounts accepts the singular "1 suggestion" form and clean reports', (t) => {
+  const dir = fixtureFiles({
+    'review-thing/REFERENCE.md':
+      report({ found: '0 critical, 0 warnings, 1 suggestion, 0 to verify', body: '## Suggestions\n- [DWF-DET-002] `a.cs:2` — y' }) +
+      report({ found: '0 critical, 0 warnings, 0 suggestions, 0 to verify', body: 'No issues found.\n' }),
+  });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(checkReportExampleCounts(dir), []);
+});
+
+test('checkReportExampleCounts ignores skills that are not review skills', (t) => {
+  const dir = fixtureFiles({
+    'create-thing/REFERENCE.md': report({ found: '9 critical, 0 warnings, 0 suggestions, 0 to verify', body: '## Critical\n' }),
+  });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.deepEqual(checkReportExampleCounts(dir), []);
+});
+
+test('checkReportExampleCounts ignores a missing skills folder', () => {
+  assert.deepEqual(checkReportExampleCounts(join(tmpdir(), 'review-validation-no-such-dir')), []);
 });

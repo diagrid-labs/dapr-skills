@@ -147,20 +147,10 @@ export function checkReviewLanguageCoverage(skillsDir) {
   return failures;
 }
 
-// Topics whose languages share one rule-id space. The agent topics number their
-// rules independently per language, so id drift between them means nothing.
-const SHARED_ID_TOPICS = new Set([
-  'review-activity',
-  'review-determinism',
-  'review-management',
-  'review-pubsub-publishing',
-  'review-pubsub-subscriptions',
-]);
-
 /**
  * Advisory — rule ids that appear in only one language of a topic. A language
  * file that names an id under a `## Not applicable` heading is not counted as
- * drifting from it. Only topics in SHARED_ID_TOPICS are compared. Returns an array of messages; never a build failure.
+ * drifting from it. Returns an array of messages; never a build failure.
  */
 export function reviewRuleIdDrift(skillsDir) {
   const topics = new Map(); // topic -> [{ file, ids, notApplicable }]
@@ -181,8 +171,7 @@ export function reviewRuleIdDrift(skillsDir) {
     }
   }
   const messages = [];
-  for (const [topic, files] of [...topics].sort()) {
-    if (!SHARED_ID_TOPICS.has(topic)) continue;
+  for (const [, files] of [...topics].sort()) {
     if (files.length < 2) continue;
     for (const entry of files) {
       for (const id of [...entry.ids].sort()) {
