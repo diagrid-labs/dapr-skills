@@ -29,6 +29,12 @@ import { checkFamilyVocabulary, checkFamilyVocabularyLinks } from './lib/family-
 import { checkVersionPins } from './lib/version-validation.mjs';
 import { checkMetricsScenarios } from './lib/metrics-validation.mjs';
 import {
+  checkBoosterCount,
+  boosterTotal,
+  TARGET_BOOSTERS_PER_FILE,
+  TARGET_BOOSTERS_TOTAL,
+} from './lib/booster-validation.mjs';
+import {
   checkVerifyRuns,
   checkDeclaredTools,
   checkReviewCrossLinks,
@@ -105,6 +111,13 @@ report('authoring: create skills point at their review skills', checkReviewCross
 report('authoring: shared reference files are linked', checkNoOrphanedShared(skillsDir));
 report('authoring: CLAUDE.md imports AGENTS.md and does not duplicate it', checkClaudeMdImports(repoRoot));
 report('metrics: scenarios name a real skill and eval', checkMetricsScenarios(repoRoot));
+warn(
+  `authoring: files above the emphasis-booster target (${TARGET_BOOSTERS_PER_FILE} each)`,
+  checkBoosterCount(skillsDir),
+);
+console.log(
+  `INFO  authoring: ${boosterTotal(skillsDir)} emphasis boosters in skills/ (target ${TARGET_BOOSTERS_TOTAL})`,
+);
 
 if (!skipInstall) {
   const tmp = mkdtempSync(join(tmpdir(), 'skills-install-'));

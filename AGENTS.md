@@ -242,6 +242,8 @@ The skills install into Claude Code, Codex CLI and Copilot CLI. `scripts/lib/fro
 
 Lower the `MAX_*` constants whenever descriptions get shorter. Raise `MAX_TOTAL_DESCRIPTION_CHARS` only when a new skill cannot fit without trimming trigger phrases from others: set it to the new total plus 100, keep it under the 8,000 target, and say why in the commit message.
 
+- **emphasis boosters** — `scripts/lib/booster-validation.mjs` counts standalone upper-case boosters (`DO NOT`, `IMPORTANT`, `CRITICAL`, `ALWAYS`, `NEVER`, `MUST`) outside fenced code blocks, so prescription drift shows up between cost measurements instead of a year later. Files over `TARGET_BOOSTERS_PER_FILE` print a `WARN` and the repository total prints as `INFO`; neither fails the build. `TARGET_BOOSTERS_TOTAL` sits just above the current total, and the ratchet test in `scripts/test/booster-validation.test.mjs` keeps it within 20 of it. Lower it whenever the total drops; raise it only with a reason in the commit message. It stays advisory until an ablation study says a booster is worth removing — promoting it to a hard limit is then a one-line change. `NEVER` and `ALWAYS` are counted but appear nowhere today; the point is noticing them arrive.
+
 Placeholder vocabularies are per family (`scripts/lib/family-validation.mjs`, `FAMILIES`): pub/sub uses `dapr-shared/pubsub-placeholders.md`, workflow uses `dapr-shared/workflow-placeholders.md`. Adding a family means adding a row there, not a second copy of the checks.
 
 ## Review report counts
