@@ -21,8 +21,8 @@ export async function handleShipmentDispatched(data: unknown): Promise<DaprPubSu
 
 export async function handleInvoiceRaised(data: unknown): Promise<DaprPubSubStatusEnum> {
   const invoice = data as InvoiceRaised;
-  if (!invoice.invoiceId) {
-    console.error("invoice event has no invoiceId");
+  if (!invoice.customerEmail) {
+    console.error(`invoice ${invoice.invoiceId} has no customerEmail`);
     return DaprPubSubStatusEnum.DROP;
   }
   try {

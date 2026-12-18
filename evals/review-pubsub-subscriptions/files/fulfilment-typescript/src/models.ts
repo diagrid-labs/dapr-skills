@@ -15,6 +15,11 @@ export interface RefundRequested {
   amount: number;
 }
 
+export interface CreditNote {
+  creditNoteId: string;
+  amount: number;
+}
+
 export interface ReturnReceived {
   returnId: string;
   sku: string;

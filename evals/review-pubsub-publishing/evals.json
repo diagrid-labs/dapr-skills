@@ -165,7 +165,7 @@
       "id": 7,
       "name": "typescript-clean-publisher",
       "prompt": "Anything wrong with how the Express service in evals/review-pubsub-publishing/files/clean-typescript publishes parcel events? It uses the same shape as the create-workflow-typescript reference.",
-      "expected_output": "A report with 'Language: typescript' and no finding: every publish is awaited or returned, reads result.error and throws, uses the module-level daprClient and the pub/sub and topic names imported from src/topics.ts (PUBSUB_NAME is 'pubsub', the name of the component in resources/pubsub.yaml). The catch blocks are in src/index.ts, around calls to the wrapper functions, and answer 503. The body is 'No issues found.' followed by Next steps.",
+      "expected_output": "A report with 'Language: typescript' and no finding: every publish is awaited or returned (publishParcelEventLater, src/publishers.ts:27, returns the promise and leaves the result to its caller; the others read result.error and throw), uses the module-level daprClient and the pub/sub and topic names imported from src/topics.ts (PUBSUB_NAME is 'pubsub', the name of the component in resources/pubsub.yaml). The catch blocks are in src/index.ts, around calls to the wrapper functions, and answer 503. The body is 'No issues found.' followed by Next steps.",
       "files": [
         "evals/review-pubsub-publishing/files/clean-typescript/package.json",
         "evals/review-pubsub-publishing/files/clean-typescript/resources/pubsub.yaml",
