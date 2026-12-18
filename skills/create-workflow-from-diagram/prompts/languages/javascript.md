@@ -24,7 +24,7 @@
 - Follow JavaScript Standard Style or Prettier formatting
 
 5. Dapr JavaScript Workflow SDK Specific
-- **CRITICAL: JavaScript Deterministic Workflows** - Use `async function*` (async generator functions) — the SDK dispatches on `Symbol.asyncIterator`, which only an async generator implements, so a plain sync `function*` compiles but misbehaves at runtime, and a plain `async function` (no `*`) has no `yield` to suspend on:
+- **CRITICAL: JavaScript Deterministic Workflows** - Use `async function*` (async generator functions). Both generator forms run correctly: `isWorkflowGenerator` in `workflow/engine/worker/OrchestrationExecutor.js` accepts `Symbol.iterator` as well as `Symbol.asyncIterator`, and the runtime drives either with `await generator.next(...)`. This scaffold uses `async function*` throughout for consistency. What breaks is a workflow that is not a generator at all: a plain `async function` fails that check, so the executor calls `ctx.setComplete(result, COMPLETED)` and the instance finishes immediately having scheduled nothing:
   ```javascript
   // CORRECT: async generator function for deterministic workflows
   async function* myWorkflow(context, input) {
@@ -373,7 +373,7 @@
   ```
 
 10. Critical Best Practices Summary
-- **Always use async generator functions (`async function*`) for workflows — never a plain sync generator or a plain (non-generator) async function.** The SDK dispatches on `Symbol.asyncIterator`, which only an async generator implements; a plain `function*` compiles but misbehaves at runtime.
+- **Always use a generator function for workflows, never a plain (non-generator) `async function`.** The runtime accepts `function*` and `async function*` alike; this scaffold uses `async function*` throughout. A non-generator fails the runtime's generator check and the instance completes immediately without scheduling anything.
 - **Use `yield` for all async operations within workflows**
 - **Design data for JSON serialization** - plain objects, primitives, and arrays only
 - **Convert dates to ISO strings** for cross-workflow communication
