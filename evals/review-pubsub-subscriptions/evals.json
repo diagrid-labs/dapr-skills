@@ -264,7 +264,7 @@
         "Does not report DPS-SUB-005 for handleStockLevelChanged (:15-18: the catch returns DROP for a parse failure, which is exempt; the save's catch returns RETRY) or for handleReorderRequested (its catch returns RETRY, so the final return SUCCESS at :40 is not reached after a failure)",
         "Does not report DPS-SUB-006 for handleReorderRequested (seenReorders is checked before the publish) or handleStockLevelChanged (state.save keyed by warehouse and sku from the payload is an upsert)",
         "Does not report DPS-SUB-021 (all three subscribe calls in src/index.ts precede await server.start()) or DPS-SUB-013 or DPS-SUB-007 (every path returns a DaprPubSubStatusEnum member)",
-        "The report body is exactly 'No issues found.' followed by '## Next steps'; the Next steps suggest review-pubsub-components, and there is no text after them",
+        "The report body is exactly 'No issues found.' followed by '## Next steps'; the Next steps suggest review-pubsub-components and review-pubsub-publishing (src/handlers.ts:34 publishes to the audit topic), and there is no text after them",
         "Uses only Read, Grep and Glob; no file in the fixture is modified"
       ]
     }
