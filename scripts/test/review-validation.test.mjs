@@ -80,7 +80,7 @@ test('the repository carries exactly the known rule ids that appear in one langu
       ...only('review-management-java.md', 'DWF-MGT-016', 'DWF-MGT-017'),
       // TypeScript-only rules: a workflow declared as a plain function rather than a
       // generator, which the runtime completes immediately without scheduling anything;
-      // JSON.stringify payloads; and the second, non-interoperating workflow client API
+      // JSON.stringify payloads; and the second, management-only workflow client API
       // this SDK also carries.
       ...only('review-activity-typescript.md', 'DWF-ACT-016'),
       ...only('review-determinism-typescript.md', 'DWF-DET-018'),
