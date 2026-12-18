@@ -44,3 +44,4 @@ A pull request the gate applies to appends its own branch ("after") row here, in
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | claude-code 2.1.347 | claude-opus-5-5 | - | 225,375 | 2,530 | 4 | 7 / 0 / 0 / 0 | 0 | review-workflow-determinism (3,784) | 0m 26s | 2.1.347 | claude-opus-5-5 | 147c3c6 | 2026-12-16 |
 | claude-code 2.1.348 | claude-opus-5-5 | - | 227,004 | 3,427 | 4 | 12 / 0 / 0 / 0 | 0 | review-workflow-determinism (3,821) | 0m 30s | 2.1.348 | claude-opus-5-5 | 147c3c6 | 2026-12-16 |
+| claude-code 2.1.349 | claude-opus-5-5 | - | 227,009 | 2,835 | 4 | 10 / 0 / 0 / 0 | 0 | review-workflow-determinism (4,034) | 0m 22s | 2.1.349 | claude-opus-5-5 | cb1eac4 | 2026-12-18 |
