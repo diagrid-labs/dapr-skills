@@ -201,7 +201,7 @@ await server.pubsub.subscribe("pubsub", "order-events", async (event: unknown) =
 await server.start();
 ```
 
-**Key points**: Dapr's pub/sub abstraction doesn't expose partition keys or consumer groups the way a raw Kafka client does. If the existing code depends on ordered-by-key delivery, confirm the target component preserves that (`pubsub.kafka` does key-based partitioning; don't assume every backend does) before migrating, rather than discovering an ordering regression after the fact. Also: a handler that **throws** is caught and reported as success, not retried — return `DaprPubSubStatusEnum.RETRY`/`.DROP` explicitly if the existing code relies on the broker's native retry/redelivery.
+**Key points**: Dapr's pub/sub abstraction doesn't expose partition keys or consumer groups the way a raw Kafka client does. If the existing code depends on ordered-by-key delivery, confirm the target component preserves that (`pubsub.kafka` does key-based partitioning; don't assume every backend does) before migrating, rather than discovering an ordering regression after the fact. Also: a handler that **throws** (or rejects) is caught, logged and reported as `RETRY`, and a handler that resolves without returning a status is recorded as `SUCCESS` (`processPubSubCallbacks` in `node_modules/@dapr/dapr/implementation/Server/HTTPServer/HTTPServerImpl.js`; the doc comment in `node_modules/@dapr/dapr/types/DaprPubSubCallback.type.d.ts` says the same). Return `DaprPubSubStatusEnum.RETRY`/`.DROP` explicitly for the outcome you want rather than relying on that default. The gRPC server's `processPubSubCallbacks` (`implementation/Server/GRPCServer/GRPCServerImpl.js`) does the same.
 
 ### 4. Bindings (output — third-party webhook)
 

@@ -1,0 +1,13 @@
+{
+  "name": "meter-readings-js",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@dapr/dapr": "3.19.0",
+    "express": "^4.21.0"
+  }
+}

@@ -134,6 +134,55 @@
         "The report body is exactly 'No issues found.' followed by '## Next steps'; the Next steps suggest review-pubsub-components, and there is no text after them",
         "Uses only Read, Grep and Glob; no file in the fixture is modified"
       ]
+    },
+    {
+      "id": 6,
+      "name": "typescript-checkout-seeded",
+      "prompt": "Review the publishing code in evals/review-pubsub-publishing/files/checkout-typescript, an Express checkout service built on @dapr/dapr. Some orders never seem to reach the subscribers. Read-only, I'll fix things myself.",
+      "expected_output": "A read-only publishing report with 'Language: typescript' for src/publishers.ts. Critical: DPS-PUB-001 (announceOrder, src/publishers.ts:14, publish is a bare statement), DPS-PUB-002 (confirmOrder, :20, empty catch then a 202), DPS-PUB-003 (auditOrder, :26, AUDIT_PUBSUB resolves to 'order-bus' which matches no component; resources/pubsub.yaml names it 'pubsub'). Suggestions: DPS-PUB-006 (requestShipping, :34, new DaprClient() inside a function), DPS-PUB-009 (the 'orders' topic literal at :14 and :19). Please verify: DPS-PUB-010 (publishDailyBatch, :30, the orders array published as one event) and DPS-PUB-015 (try/catch around a publish on the default HTTP client whose resolved value is never read, publishWithLogging at :39; confirmOrder at :18 is a tolerated second location). Not reported: publishWithLogging's catch (logs and rethrows), publishCompleted (reads result.error; the items array is a member of the payload object), publishCompletedLater (returns the promise), publishCompletedAndLog (a .then on the publish), the module-level daprClient at :4, and the const topic and pub/sub names. DPS-PUB-004, -005, -007, -008 and -012 do not appear.",
+      "files": [
+        "evals/review-pubsub-publishing/files/checkout-typescript/package.json",
+        "evals/review-pubsub-publishing/files/checkout-typescript/resources/pubsub.yaml",
+        "evals/review-pubsub-publishing/files/checkout-typescript/src/index.ts",
+        "evals/review-pubsub-publishing/files/checkout-typescript/src/models.ts",
+        "evals/review-pubsub-publishing/files/checkout-typescript/src/publishers.ts",
+        "evals/review-pubsub-publishing/files/checkout-typescript/tsconfig.json"
+      ],
+      "expectations": [
+        "The report header contains 'Language: typescript' and the findings are located in src/publishers.ts",
+        "The Critical section contains [DPS-PUB-001] at src/publishers.ts:14 (announceOrder: the publish is not awaited, returned or chained), and the Fix says to await it or return the promise",
+        "The Critical section contains [DPS-PUB-002] at src/publishers.ts:20 (lines 20-21 acceptable): an empty catch around the publish in confirmOrder, followed by a 202 response",
+        "The Critical section contains [DPS-PUB-003] at src/publishers.ts:26 (line 7 acceptable for the constant) stating that the pub/sub name 'order-bus' (AUDIT_PUBSUB) differs from the component name 'pubsub' in resources/pubsub.yaml",
+        "The Suggestions section contains [DPS-PUB-006] at src/publishers.ts:34 (new DaprClient() inside requestShipping), described as a convention finding and not as socket or channel exhaustion, and [DPS-PUB-009] citing src/publishers.ts:14 and naming :19 (the repeated \"orders\" topic literal)",
+        "The Please verify section (not Critical or Warnings) contains [DPS-PUB-010] at src/publishers.ts:30 (the orders array passed as the whole payload) and [DPS-PUB-015] at src/publishers.ts:39 (a try/catch around a publish on the default HTTP client, resolved value unread) that says which transport it read. A second DPS-PUB-015 location at :18 is tolerated",
+        "Does not report publishWithLogging's catch for DPS-PUB-002 (it logs and rethrows), publishCompleted for DPS-PUB-001, DPS-PUB-002 or DPS-PUB-010 (it reads result.error, and items is a member of the payload object, not the payload), publishCompletedLater (:58, the promise is returned) or publishCompletedAndLog (:63, a .then is chained) for DPS-PUB-001, or the module-level const daprClient at :4 for DPS-PUB-006",
+        "Does not report DPS-PUB-004, DPS-PUB-005, DPS-PUB-007, DPS-PUB-008, DPS-PUB-011 or DPS-PUB-012 (not applicable to TypeScript or to this code), and no finding is located in src/index.ts or src/models.ts",
+        "The Found: line reads 'Found: 3 critical, 0 warnings, 2 suggestions, 2 to verify' (3 to verify if the tolerated second DPS-PUB-015 location is reported as its own finding). Critical findings come before Suggestions, rule ids are ascending within each section, and the report ends with '## Next steps' with no text after it",
+        "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "typescript-clean-publisher",
+      "prompt": "Anything wrong with how the Express service in evals/review-pubsub-publishing/files/clean-typescript publishes parcel events? It uses the same shape as the create-workflow-typescript reference.",
+      "expected_output": "A report with 'Language: typescript' and no finding: every publish is awaited or returned (publishParcelEventLater, src/publishers.ts:27, returns the promise and leaves the result to its caller; the others read result.error and throw), uses the module-level daprClient and the pub/sub and topic names imported from src/topics.ts (PUBSUB_NAME is 'pubsub', the name of the component in resources/pubsub.yaml). The catch blocks are in src/index.ts, around calls to the wrapper functions, and answer 503. The body is 'No issues found.' followed by Next steps.",
+      "files": [
+        "evals/review-pubsub-publishing/files/clean-typescript/package.json",
+        "evals/review-pubsub-publishing/files/clean-typescript/resources/pubsub.yaml",
+        "evals/review-pubsub-publishing/files/clean-typescript/src/index.ts",
+        "evals/review-pubsub-publishing/files/clean-typescript/src/models.ts",
+        "evals/review-pubsub-publishing/files/clean-typescript/src/publishers.ts",
+        "evals/review-pubsub-publishing/files/clean-typescript/src/topics.ts",
+        "evals/review-pubsub-publishing/files/clean-typescript/tsconfig.json"
+      ],
+      "expectations": [
+        "The report header contains 'Language: typescript'; the 'Found:' line reads 'Found: 0 critical, 0 warnings, 0 suggestions, 0 to verify'",
+        "Does not report DPS-PUB-001 (every publish in src/publishers.ts is awaited or returned), DPS-PUB-003 (PUBSUB_NAME resolves to 'pubsub', the component name in resources/pubsub.yaml), DPS-PUB-006 (the DaprClient is created once at module scope) or DPS-PUB-009 (no string literal names a pub/sub or topic)",
+        "Does not report DPS-PUB-002 or DPS-PUB-015 for the try/catch blocks in src/index.ts: they wrap the helper functions, not a pubsub.publish( call, and answer 503, and the resolved value of every publish is read",
+        "Does not report DPS-PUB-010 for publishDigest (a ParcelDigest object whose events member is an array) or publishAll (it publishes one event per item)",
+        "The report body is exactly 'No issues found.' followed by '## Next steps'; the Next steps suggest review-pubsub-components, and there is no text after them",
+        "Uses only Read, Grep and Glob; no file in the fixture is modified"
+      ]
     }
   ]
 }

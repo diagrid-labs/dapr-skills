@@ -1,6 +1,6 @@
 ---
 name: review-pubsub-publishing
-description: Reviews Dapr pub/sub publishing code in .NET, Python and Java for swallowed publish failures, content types, client lifetime and bulk-publish partial failures. Use for "review my pub/sub publishing code" or "audit Dapr publish calls".
+description: Reviews Dapr pub/sub publishing code in .NET, Python, Java and TypeScript for swallowed publish failures, content types, client lifetime and bulk-publish partial failures. Use for "review my pub/sub publishing code" or "audit Dapr publish calls".
 allowed-tools:
   - Read
   - Grep
@@ -23,7 +23,8 @@ You MUST follow these phases in strict order. Do not load files outside the agre
    - `dotnet` or `aspire` → [`../dapr-shared/review-pubsub-publishing-dotnet.md`](../dapr-shared/review-pubsub-publishing-dotnet.md)
    - `python` → [`../dapr-shared/review-pubsub-publishing-python.md`](../dapr-shared/review-pubsub-publishing-python.md)
    - `java` → [`../dapr-shared/review-pubsub-publishing-java.md`](../dapr-shared/review-pubsub-publishing-java.md)
-4. **Apply rules** — Walk every file in `publisher_files` against `DPS-PUB-001` … `DPS-PUB-012` (`DPS-PUB-014` for `java`) as the checklist defines them. Resolve constants (`PubSubNames.PubSubName`, `PUBSUB_NAME`) and, for `java`, `${…}` properties and `DaprPubSubProperties.getName()` before comparing names with `component_files`. Rules marked "reserved" for the loaded language do not apply. Honour the checklist's confidence notes: low-confidence matches go under `## Please verify`, never under `## Critical`.
+   - `typescript` → [`../dapr-shared/review-pubsub-publishing-typescript.md`](../dapr-shared/review-pubsub-publishing-typescript.md)
+4. **Apply rules** — Walk every file in `publisher_files` against `DPS-PUB-001` … `DPS-PUB-012` (`DPS-PUB-014` for `java`, `DPS-PUB-015` for `typescript`) as the checklist defines them. Resolve constants (`PubSubNames.PubSubName`, `PUBSUB_NAME`, a TypeScript `const` in the file that declares it) and, for `java`, `${…}` properties and `DaprPubSubProperties.getName()` before comparing names with `component_files`. Rules marked "reserved" for the loaded language do not apply. Honour the checklist's confidence notes: low-confidence matches go under `## Please verify`, never under `## Critical`.
 5. **Report** — Format every finding using the canonical template from [`../dapr-shared/review-report-format.md`](../dapr-shared/review-report-format.md). Group by severity, then rule id, then file path. If the scope holds more than one language, produce one report per language.
 6. **Show final message** — Your last output is the report. Do not append a summary or next-action prompt other than the `## Next steps` block defined by the report format. Clarifying questions are always allowed during the review (see the report format); once answered, the report is still your last output.
 
@@ -43,6 +44,9 @@ The full rule list, including detection patterns, severities, and suggested fixe
 - [.NET / Aspire rules](../dapr-shared/review-pubsub-publishing-dotnet.md) — `DPS-PUB-001` … `DPS-PUB-012` (`004` and `011` reserved)
 - [Python rules](../dapr-shared/review-pubsub-publishing-python.md) — `DPS-PUB-001` … `DPS-PUB-012`
 - [Java rules](../dapr-shared/review-pubsub-publishing-java.md) — `DPS-PUB-001` … `DPS-PUB-014` (`004` and `011` reserved)
+- [TypeScript rules](../dapr-shared/review-pubsub-publishing-typescript.md) — `DPS-PUB-001` … `DPS-PUB-003`, `-006`, `-009`, `-010` and `-015` (`004`, `005`, `007`, `008` and `011` … `014` do not apply)
+
+`DPS-PUB-015` is TypeScript-only: this SDK's `pubsub.publish()` resolves with `{ error }` on HTTP and throws on gRPC, so a `catch` is not the whole failure path.
 
 Rule ids are stable across releases. New rules append; deprecated rule ids are reserved.
 
