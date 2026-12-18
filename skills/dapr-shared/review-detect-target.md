@@ -70,7 +70,7 @@ Ignore everything under `target/` (Maven build output) and under `src/test/` (te
 
 ### TypeScript targets
 
-- **Workflow files** — files containing a workflow function: a function annotated `TWorkflow`, or whose first parameter is a `WorkflowContext` (use `Grep` for `WorkflowContext` and for `TWorkflow|function\*` in `**/*.ts`, and keep the files that match both). `function\*` matches both generator forms, `function*` and `async function*`; a workflow that is a generator in neither form is found through its `TWorkflow` annotation. Conventional file: `workflow.ts`.
+- **Workflow files** — files containing a workflow function: a function annotated `TWorkflow`, or whose first parameter is a `WorkflowContext` (use `Grep` for `TWorkflow|WorkflowContext` in `**/*.ts`). Either signal alone is enough, because either alone identifies a workflow function: a workflow that is a generator in neither form is found through its `TWorkflow` annotation, and one that carries no annotation is found through its context parameter. Conventional file: `workflow.ts`.
 - **Activity files** — files containing an activity function: a function whose first parameter is a `WorkflowActivityContext` (use `Grep` for `WorkflowActivityContext` in `**/*.ts`). Conventional file: `activities.ts`.
 - **Management endpoints** — files that use `DaprWorkflowClient` together with Express routes (use `Grep` for `DaprWorkflowClient` and ``\.(get|post|put|patch|delete)\(\s*["'`/]`` in `**/*.ts`, and keep the files that match both), typically `src/index.ts`.
 

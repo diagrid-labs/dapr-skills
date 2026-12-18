@@ -241,7 +241,7 @@
         "Does not report DPS-SUB-005 for handleRefundRequested (:43-48: the catch returns DROP for an event that cannot be parsed, which is exempt, and the other catch returns RETRY) or for handleInvoiceRaised or handleReturnReceived (their catch blocks return RETRY). Never describes DROP as silently discarded",
         "Does not report DPS-SUB-006 for handleRefundRequested (the refundId is checked against processedRefunds before the publish), handleShipmentDispatched or handleReturnReceived (state.save keyed by an id from the payload is an upsert) or handleHeartbeat (it only logs)",
         "Does not report DPS-SUB-013 or DPS-SUB-007 for any handler in src/handlers.ts (each returns a DaprPubSubStatusEnum member on every path), and does not report DPS-SUB-002, DPS-SUB-004, DPS-SUB-008, DPS-SUB-009, DPS-SUB-010, DPS-SUB-012, DPS-SUB-014, DPS-SUB-015 or DPS-SUB-016 (not applicable to TypeScript), and no finding concerns the process.env read at src/handlers.ts:8",
-        "The Found: line reads 'Found: 4 critical, 1 warning, 0 suggestions, 0 to verify' (0 warnings and 1 to verify if DPS-SUB-006 is reported under Please verify). Critical findings come before Warnings, rule ids are ascending within each section, and the report ends with '## Next steps' with no text after it",
+        "The Found: line reads 'Found: 4 critical, 1 warnings, 0 suggestions, 0 to verify' (0 warnings and 1 to verify if DPS-SUB-006 is reported under Please verify). Critical findings come before Warnings, rule ids are ascending within each section, and the report ends with '## Next steps' with no text after it",
         "Uses only Read, Grep and Glob; does not call Bash, Write or Edit (no npm or tsc call), and no file in the fixture is modified"
       ]
     },
