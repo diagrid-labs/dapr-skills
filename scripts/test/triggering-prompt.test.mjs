@@ -12,6 +12,8 @@ const other = { 'diagrid-debug': 'Debugs a Catalyst project.' };
 
 test('prompt has every query and no expectations', () => {
   const prompt = buildPrompt(data, own, other);
+  // Floor, not an exact count: removing queries must fail, adding them must not. Raise it when the set grows.
+  assert.ok(data.queries.length >= 41, `only ${data.queries.length} queries`);
   assert.deepEqual(data.queries.map((q) => q.id), data.queries.map((_, i) => i + 1));
   for (const q of data.queries) assert.ok(prompt.includes(q.query), q.query);
   for (const bad of ['expect', 'baseline', 'AMBIGUOUS"']) assert.ok(!prompt.includes(bad), bad);

@@ -25,7 +25,7 @@
     "model": "sonnet (Claude Sonnet 5.5)",
     "dapr_skills_version": "1.35.0",
     "diagrid_version": "0.15.0 (diagridio/diagrid-ai origin/main 17c869c)",
-    "result": "Two runs on 2026-12-11, descriptions only; the second after operate-workflow's description dropped its diagrid sentence. Queries 27 and 29 matched at high confidence in both runs; 28 matched at high, then medium. Misses in both runs: 9, 10 and 11, the same as the 2026-11-24 baseline; and 13 and 16, which resolved to diagrid:diagrid-agent-durability at high confidence because diagrid 0.15.0 no longer has diagrid-agent-scaffold or diagrid-agent-harness, the skills their `expect` values name. Those two expectations need updating in a separate change. In the second run, queries 1, 2 and 18 came back AMBIGUOUS at medium between the dapr-skills skill and its diagrid counterpart, where the first run matched them at medium. None of those descriptions changed between the runs, so this is variance on pairs already flagged as close, not a routing change. Query 15 is correctly AMBIGUOUS (high) and query 22 correctly NONE (medium) in both runs. Result: 24 of 29 in run 1, 21 of 29 in run 2.",
+    "result": "Two runs on 2026-12-11, descriptions only; the second after operate-workflow's description dropped its diagrid sentence. Queries 27 and 29 matched at high confidence in both runs; 28 matched at high, then medium. Misses in both runs: 9, 10 and 11, the same as the 2026-11-24 baseline; and 13 and 16, which resolved to diagrid:diagrid-agent-durability at high confidence because diagrid 0.15.0 no longer has diagrid-agent-scaffold or diagrid-agent-harness, the skills their `expect` values name. Those two expectations need updating in a separate change (superseded for 13 and 16 by the 2026-12-18 edits). In the second run, queries 1, 2 and 18 came back AMBIGUOUS at medium between the dapr-skills skill and its diagrid counterpart, where the first run matched them at medium. None of those descriptions changed between the runs, so this is variance on pairs already flagged as close, not a routing change. Query 15 is correctly AMBIGUOUS (high) and query 22 correctly NONE (medium) in both runs. Result: 24 of 29 in run 1, 21 of 29 in run 2.",
     "known_risk": "Queries 9 and 10: on 2026-11-24 dapr-skills stopped pointing authoring questions at the diagrid plugin, because its determinism and idempotency skills are for code that runs on Diagrid, and the expectations moved to the dapr-skills review skills. With diagrid 0.10.3 the model resolves both to the diagrid skills at medium confidence rather than AMBIGUOUS, because the diagrid descriptions say \"Use when writing, changing or reviewing\" and mention Diagrid only as \"on Diagrid\". Fixing that needs a wording change in diagridio/diagrid-ai; dapr-skills was not changed to chase it. Query 11 regressed after the plugin rename, as recorded on 2026-11-23, because diagrid-workflow-scaffold now reads as create-only; it matched at medium in the previous baseline and now splits between diagrid-workflow-scaffold and diagrid-deploy (AMBIGUOUS, low and medium). Both are diagrid skills, so the request still goes to the diagrid plugin; a fix belongs in diagridio/diagrid-ai. Query 15 is correctly AMBIGUOUS.",
     "notes": [
       "Generated with `node scripts/triggering-prompt.mjs <diagrid skills dir>` from a read-only `git archive` of diagridio/diagrid-ai origin/main at 58b917f, not the marketplace cache.",
@@ -360,7 +360,7 @@
       "id": 34,
       "query": "create a pub/sub app in Python with FastAPI",
       "expect": "dapr-skills:create-pubsub-python",
-      "rationale": "Added for the language-parity baseline. FastAPI names the Python skill; verbatim trigger phrase."
+      "rationale": "Added for the language-parity baseline. FastAPI names the Python skill; verbatim trigger phrase. The query is the description's own trigger phrase plus \"FastAPI\", so it is a regression canary, not a probe of realistic phrasing."
     },
     {
       "id": 35,
@@ -378,25 +378,25 @@
       "id": 37,
       "query": "audit the subscription handlers in my Node.js Dapr service",
       "expect": "dapr-skills:review-pubsub-subscriptions",
-      "rationale": "Added for the language-parity baseline. TypeScript subscribers; review-pubsub-subscriptions names TypeScript in its description. Must not fire migrate-workflow-typescript."
+      "rationale": "Added for the language-parity baseline. Tests Node.js-to-TypeScript inference, not TypeScript parity: the query says \"Node.js\" and never \"TypeScript\", while review-pubsub-subscriptions' description names TypeScript, so NONE is a defensible answer. Must not fire migrate-workflow-typescript."
     },
     {
       "id": 38,
       "query": "audit my Dapr pubsub YAML for inline secrets",
       "expect": "dapr-skills:review-pubsub-components",
-      "rationale": "Added for the language-parity baseline. Configuration review, no language involved."
+      "rationale": "Added for the language-parity baseline. Configuration review, no language involved. The query is close to the description's own trigger phrase (\"audit Dapr pubsub YAML\"), so it is a regression canary, not a probe of realistic phrasing."
     },
     {
       "id": 39,
       "query": "do a read-only audit of my C# Dapr workflow for replay safety",
       "expect": "dapr-skills:review-workflow-determinism",
-      "rationale": "Added for the language-parity baseline. .NET workflow audit. Wording follows the description's own 'read-only audit' and 'replay safety'; plain 'review for determinism' phrasings are already the known diagrid-determinism risk in queries 9 and 10."
+      "rationale": "Added for the language-parity baseline. .NET workflow audit. The wording (\"read-only audit\", \"replay safety\") is taken from the skill's own description, which makes this a regression canary, not a probe of realistic phrasing. It cannot detect the diagrid-determinism mis-route; determinism routing under realistic phrasing is covered by queries 9 and 10 and remains a known miss."
     },
     {
       "id": 40,
       "query": "do a read-only audit of my TypeScript Dapr workflow for replay safety",
       "expect": "dapr-skills:review-workflow-determinism",
-      "rationale": "Added for the language-parity baseline. TypeScript workflow audit; review-workflow-determinism names TypeScript. Must not fire create-workflow-typescript or migrate-workflow-typescript."
+      "rationale": "Added for the language-parity baseline. TypeScript workflow audit; review-workflow-determinism names TypeScript. Must not fire create-workflow-typescript or migrate-workflow-typescript. Same query as 39 with the language swapped, with wording taken from the skill's description: a regression canary, not a probe of realistic phrasing. It cannot detect the diagrid-determinism mis-route; that under realistic phrasing is covered by queries 9 and 10 and remains a known miss."
     },
     {
       "id": 41,

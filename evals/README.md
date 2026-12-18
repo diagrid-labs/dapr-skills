@@ -84,7 +84,7 @@ Update the `baseline` block with the date, model and result whenever the outcome
 
 A change that moves a skill's wording, or the language choice inside a skill, is judged against the baseline like this:
 
-- Run the check three times per arm (before and after the change), on the same model on the same day, against the diagrid commit pinned in the `baseline` block. One run cannot separate a routing change from run-to-run variance: the 2026-12-11 baseline scored 24 of 29 and then 21 of 29 with no description changes.
+- Run the check three times per arm (before and after the change), on the same model on the same day, against the diagrid commit pinned in `baseline.next_baseline_pin` (it folds into `baseline.diagrid_version` when the baseline is replaced). One run cannot separate a routing change from run-to-run variance: the 2026-12-11 baseline scored 24 of 29 and then 21 of 29 with no description changes.
 - A query counts as **moved** only when its answer changes in at least two of the three runs, compared with the baseline arm's majority answer.
-- A drop in confidence on a query that still matches `expect` is recorded in the pull request but does not block the merge.
-- A confirmed move blocks the merge until it is understood: either the wording is fixed, or the new route is judged correct and `expect` is updated with the reason.
+- A drop in confidence on a query that still matches `expect` goes in the baseline note as an early warning, per the Triggering check above, and does not block the merge.
+- A confirmed move blocks the merge until it is understood: either the wording is fixed, or the new route is judged correct and `expect` is updated with the reason. It does not mean shipped and noted.
