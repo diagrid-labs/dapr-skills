@@ -80,13 +80,19 @@ Read the diagrid descriptions from a fresh `origin/main` with `git show` (for ex
 
 Update the top-level `baseline` block with the date, model and result whenever the outcome changes.
 
-Each query also carries its own `baseline` object, `{date, picked, confidence}`, from the last baseline run, separate from the top-level `baseline` block. `picked` holds the answer in the form the runs give it: `plugin:skill-name`, `AMBIGUOUS` or `NONE`. When comparing answers, an `AMBIGUOUS` answer is just `AMBIGUOUS`: a parenthesised candidate list after it is commentary, is left out of `picked`, and is not part of the comparison, because a baseline compared that way would not be comparable with this one. `confidence` has three elements, one per run in run order. `picked` is a single value only when all three runs gave the same answer. When they do not, record `picked` as a three-element array in run order. The pass rule below takes the baseline arm's majority from it: the majority is the answer given by at least two of the three runs. If no answer has two, the query has no majority and so no stable reference: it is left out of the moved/not-moved count and does not block the merge, because variance is recorded, not acted on. Record it in the `result` of the top-level `baseline` block for that run, naming the query and its three answers, and investigate it separately, since two descriptions may be drifting together.
+Each query also carries its own `baseline` object, `{date, picked, confidence}`, from the last baseline run, separate from the top-level `baseline` block.
+
+- `picked` holds the answer in the form the runs give it: `plugin:skill-name`, `AMBIGUOUS` or `NONE`. It is a single value when all three runs agree, otherwise a three-element array in run order.
+- Comparison: `AMBIGUOUS (...)` compares as `AMBIGUOUS`. The candidate list is commentary, is not stored in `picked` and is not part of the comparison, because a baseline compared that way would not be comparable with this one.
+- `confidence` has three elements, one per run in run order.
+- Majority: the answer given by at least two of the three runs, which is what the pass rule below compares against.
+- No majority: the query has no stable reference. It is excluded from the moved/not-moved count, whatever the after arm answers, and does not block the merge. Record it in the `result` of the top-level `baseline` block for that run, naming the query and its three answers, and investigate it separately, since two descriptions may be drifting together. Its own `picked` stays the three-element array.
 
 ### Pass rule for a description change
 
 A change that moves a skill's wording, or the language choice inside a skill, is judged against the baseline like this:
 
 - Run the check three times per arm (before and after the change), on the same model on the same day, against the diagrid commit pinned in `baseline.diagrid_version`. One run cannot separate a routing change from run-to-run variance: the 2026-12-11 baseline scored 24 of 29 and then 21 of 29 with no description changes.
-- A query counts as **moved** only when its answer changes in at least two of the three runs, compared with the baseline arm's majority answer.
-- A drop in confidence on a query that still matches `expect` goes in the baseline note as an early warning, per the Triggering check above, and does not block the merge.
+- A query counts as **moved** only when its answer changes in at least two of the three runs, compared with the baseline arm's majority answer. A query with no baseline majority is skipped here; see the Triggering check above for what to do with it instead.
+- A drop in confidence on a query that still matches `expect` goes in the `result` of the top-level `baseline` block as an early warning, and does not block the merge.
 - A confirmed move blocks the merge until it is understood: either the wording is fixed, or the new route is judged correct and `expect` is updated with the reason. It does not mean shipped and noted.
