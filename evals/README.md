@@ -68,7 +68,7 @@ The per-skill evals cannot catch a mis-route, because they assume the right skil
 
 To run it, follow the `method` array in the file: collect the `description:` field from every SKILL.md in **both** plugins, give a model those descriptions and nothing else, and ask which single skill it would invoke per query. Give it no hint of the expected answer — the `expect` values are for you to compare against afterwards. Watch the confidence ratings as well as the verdicts: a medium-confidence answer that still matched `expect` is an early warning that two descriptions are drifting together.
 
-To build the prompt, run `node scripts/triggering-prompt.mjs <path to diagrid skills dir>`. It prints the instructions, every skill description from this repo (as `dapr-skills:`) and from the given directory (as `diagrid:`), and the numbered queries, with no `expect`, `baseline` or `note` values, so you can paste it to a fresh model as is.
+To build the prompt, run `node scripts/triggering-prompt.mjs <path to diagrid skills dir>`. It prints the instructions, every skill description from this repo (as `dapr-skills:`) and from the given directory (as `diagrid:`), and the numbered queries, with only the query text: no `expect`, `accept`, `rationale` or `baseline` values, so you can paste it to a fresh model as is.
 
 Re-run it when:
 
@@ -79,6 +79,8 @@ Re-run it when:
 Read the diagrid descriptions from a fresh `origin/main` with `git show` (for example `git -C <clone> fetch` then `git -C <clone> show origin/main:skills/<name>/SKILL.md`), not from the local marketplace cache. On 2026-11-13 that cache sat at 0.6.1 against an 0.8.1 remote, so running it as written would have graded two-version-old wording. Check the remote's `.claude-plugin/plugin.json` version first and clone read-only rather than pulling the cache, which would change an installed plugin.
 
 Update the `baseline` block with the date, model and result whenever the outcome changes.
+
+Each query also carries its own `baseline` object, `{date, picked, confidence}`, from the last baseline run: `confidence` has three elements, one per run in run order. `picked` is a single value only when all three runs gave the same answer. When they do not, record `picked` as a three-element array in run order. The pass rule below takes the baseline arm's majority from it: the majority is the answer given by at least two of the three runs. If no answer has two, the query has no majority; record that fact instead of picking one.
 
 ### Pass rule for a description change
 
