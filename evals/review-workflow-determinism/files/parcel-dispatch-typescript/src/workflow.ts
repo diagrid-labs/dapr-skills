@@ -41,15 +41,15 @@ export const parcelMonitorWorkflow: TWorkflow = async function* (ctx: WorkflowCo
   }
 };
 
-export const parcelBatchWorkflow: TWorkflow = function* (ctx: WorkflowContext, parcels: DispatchInput[]): any {
+export const parcelBatchWorkflow: TWorkflow = async function (ctx: WorkflowContext, parcels: DispatchInput[]): Promise<any> {
   // Fan-out through the scheduler, which is correct.
   const tasks = parcels.map((parcel) => ctx.callActivity(assignCourierActivity, parcel));
-  const assignments: CourierAssignment[] = yield ctx.whenAll(tasks);
+  await ctx.whenAll(tasks);
 
   // A bounded retry loop is fine.
   for (let attempt = 0; attempt < 3; attempt++) {
     const when = ctx.getCurrentUtcDateTime();
     ctx.logger.info(`Batch attempt ${attempt} at ${when.toISOString()}`);
   }
-  return assignments.length;
+  return tasks.length;
 };
