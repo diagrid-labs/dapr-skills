@@ -62,7 +62,7 @@ Notes:
 
 ## Triggering check
 
-[`triggering/queries.json`](triggering/queries.json) checks **which** skill fires for a request when both this plugin and [diagrid](https://github.com/diagridio/diagrid-ai) are installed. Six skill pairs across the two plugins overlap (workflow scaffolding, from-diagram, agent scaffolding, determinism, activity idempotency, and — since the plugin added `diagrid-agent-harness` (as `catalyst-agent-harness` in catalyst-ai 0.8.1) — making an existing agent loop durable), plus one boundary inside this plugin (`create-diagram` draws a diagram, `create-workflow-from-diagram` turns one into workflow code), and skill triggering is decided by the `description` front matter — Claude Code namespaces skill *names* per plugin, but defines no precedence when two descriptions match the same request.
+[`triggering/queries.json`](triggering/queries.json) checks **which** skill fires for a request when both this plugin and [diagrid](https://github.com/diagridio/diagrid-ai) are installed. Five skill pairs across the two plugins overlap (workflow scaffolding, from-diagram, agent scaffolding and durability, determinism, activity idempotency; diagrid merged `diagrid-agent-scaffold` and `diagrid-agent-harness` into `diagrid-agent-durability`, as read from `origin/main` 4c97d4a on 2026-12-18), plus one boundary inside this plugin (`create-diagram` draws a diagram, `create-workflow-from-diagram` turns one into workflow code), and skill triggering is decided by the `description` front matter — Claude Code namespaces skill *names* per plugin, but defines no precedence when two descriptions match the same request.
 
 The per-skill evals cannot catch a mis-route, because they assume the right skill already ran.
 
@@ -72,10 +72,19 @@ To build the prompt, run `node scripts/triggering-prompt.mjs <path to diagrid sk
 
 Re-run it when:
 
-- any `description` in this repo changes, especially on the six overlapping skills;
+- any `description` in this repo changes, especially on the five overlapping skills;
 - `diagrid` publishes a release, since that half of the wording lives in a repository we do not control;
 - you add a skill whose purpose is close to one of theirs.
 
 Read the diagrid descriptions from a fresh `origin/main` with `git show` (for example `git -C <clone> fetch` then `git -C <clone> show origin/main:skills/<name>/SKILL.md`), not from the local marketplace cache. On 2026-11-13 that cache sat at 0.6.1 against an 0.8.1 remote, so running it as written would have graded two-version-old wording. Check the remote's `.claude-plugin/plugin.json` version first and clone read-only rather than pulling the cache, which would change an installed plugin.
 
 Update the `baseline` block with the date, model and result whenever the outcome changes.
+
+### Pass rule for a description change
+
+A change that moves a skill's wording, or the language choice inside a skill, is judged against the baseline like this:
+
+- Run the check three times per arm (before and after the change), on the same model on the same day, against the diagrid commit pinned in the `baseline` block. One run cannot separate a routing change from run-to-run variance: the 2026-12-11 baseline scored 24 of 29 and then 21 of 29 with no description changes.
+- A query counts as **moved** only when its answer changes in at least two of the three runs, compared with the baseline arm's majority answer.
+- A drop in confidence on a query that still matches `expect` is recorded in the pull request but does not block the merge.
+- A confirmed move blocks the merge until it is understood: either the wording is fixed, or the new route is judged correct and `expect` is updated with the reason.

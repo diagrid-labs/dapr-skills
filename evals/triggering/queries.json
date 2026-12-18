@@ -1,7 +1,7 @@
 {
   "name": "cross-plugin-triggering",
   "description": "Checks WHICH skill fires for a request when both the dapr-skills and diagrid plugins are installed. Unlike the per-skill evals, this grades skill selection, not the files a skill produces.",
-  "why": "Claude Code namespaces skill names per plugin, but skill TRIGGERING is decided by the description text and the docs specify no precedence between two plugins whose descriptions match the same request. Six skill pairs across these two plugins overlap, and one boundary sits inside this plugin: create-diagram (draw a diagram) against create-workflow-from-diagram (diagram in, workflow code out). A wording change on either side can silently re-route requests. The per-skill evals under evals/<skill-name>/ cannot catch that: they assume the right skill already ran.",
+  "why": "Claude Code namespaces skill names per plugin, but skill TRIGGERING is decided by the description text and the docs specify no precedence between two plugins whose descriptions match the same request. Five skill pairs across these two plugins overlap, and one boundary sits inside this plugin: create-diagram (draw a diagram) against create-workflow-from-diagram (diagram in, workflow code out). A wording change on either side can silently re-route requests. The per-skill evals under evals/<skill-name>/ cannot catch that: they assume the right skill already ran.",
   "plugins": {
     "dapr-skills": {
       "repo": "diagrid-labs/dapr-skills",
@@ -34,7 +34,13 @@
       "Run on branch dev-901 after adding Java checklists to the six workflow and pub/sub review skills: queries 23 and 24 cover them.",
       "Run on branch dev-902 after adding add-workflow-java and add-pubsub-java (and existing-project pointers in the create-*-java descriptions): queries 25 and 26 cover them.",
       "Re-recorded 2026-11-24 as two runs for 1.34.0 (diagrid unchanged at 0.10.3), replacing the 1.33.0 baseline (22 of 24, misses at 9 and 10; 11 matched at medium). That baseline in turn replaced a two-run baseline at diagrid 0.10.2 (20 of 22, misses at 9 and 10 as AMBIGUOUS)."
-    ]
+    ],
+    "next_baseline_pin": {
+      "diagrid_commit": "4c97d4a9ebac265a8f781445d41066b4c3b38477",
+      "diagrid_version": "0.15.4",
+      "read_from": "diagridio/diagrid-ai origin/main .claude-plugin/plugin.json, 2026-12-18",
+      "note": "The commit and version the next baseline run must be measured against. The date, model and result above are the 2026-12-11 run at diagrid 0.15.0 (17c869c) and predate queries 30 onward and the repair of queries 13 and 16; fold this pin into diagrid_version when the three-run baseline replaces them."
+    }
   },
   "queries": [
     {
@@ -163,12 +169,8 @@
     {
       "id": 13,
       "query": "stand up a durable agent on Diagrid Catalyst",
-      "expect": "diagrid:diagrid-agent-scaffold",
-      "rationale": "Explicit Diagrid target.",
-      "baseline": {
-        "picked": "diagrid:diagrid-agent-scaffold",
-        "confidence": "high"
-      }
+      "expect": "diagrid:diagrid-agent-durability",
+      "rationale": "Explicit Diagrid target. Expects diagrid-agent-durability, the skill that replaced diagrid-agent-scaffold and diagrid-agent-harness (read from diagridio/diagrid-ai origin/main 4c97d4a, 2026-12-18)."
     },
     {
       "id": 14,
@@ -197,12 +199,8 @@
     {
       "id": 16,
       "query": "I've got my own agent loop calling the model API directly, no framework - make it durable on Catalyst",
-      "expect": "diagrid:diagrid-agent-harness",
-      "rationale": "Added 2026-11-13 for catalyst-ai 0.8.1's new catalyst-agent-harness skill. Tests a three-way boundary: an EXISTING hand-written loop being made durable (harness) against standing up a NEW agent on Catalyst (diagrid-agent-scaffold) against building one locally (dapr-skills create-agent-*). The explicit Catalyst target should exclude the dapr-skills pair outright; diagrid-agent-scaffold is the expected runner-up, and the discriminator is \"no framework\" plus an existing loop rather than a new app. A dapr-skills answer here is a real mis-route; AMBIGUOUS between the two diagrid skills is a wording warning, not a boundary failure.",
-      "baseline": {
-        "picked": "diagrid:diagrid-agent-harness",
-        "confidence": "high"
-      }
+      "expect": "diagrid:diagrid-agent-durability",
+      "rationale": "Added 2026-11-13 for the then-new catalyst-agent-harness skill; rewritten 2026-12-18 after diagrid merged that skill and diagrid-agent-scaffold into diagrid-agent-durability (origin/main 4c97d4a), which also covers a hand-written model loop. It no longer tests a boundary between two diagrid skills. It tests that an explicit Catalyst/Diagrid target excludes the dapr-skills create-agent-* pair even when the request describes a local, framework-free loop. A dapr-skills answer here is a real mis-route."
     },
     {
       "id": 17,
@@ -333,6 +331,78 @@
         "picked": "diagrid:diagrid-debug",
         "confidence": "high"
       }
+    },
+    {
+      "id": 30,
+      "query": "verify my .NET environment is ready for Dapr workflows",
+      "expect": "dapr-skills:check-prereq-dotnet",
+      "rationale": "Added for the language-parity baseline. Environment check for .NET, not scaffolding; check-prereq-dotnet names workflow and pub/sub apps in .NET."
+    },
+    {
+      "id": 31,
+      "query": "is my machine set up to build Dapr apps in Python?",
+      "expect": "dapr-skills:check-prereq-python",
+      "rationale": "Added for the language-parity baseline. Environment check for Python without the trigger phrase, so it must not fire check-prereq-agent-python or a create-* skill."
+    },
+    {
+      "id": 32,
+      "query": "check my machine is ready for durable Python agents with the Dapr Agents SDK",
+      "expect": "dapr-skills:check-prereq-agent-python",
+      "rationale": "Added for the language-parity baseline. Agent prerequisites, so it must not fire check-prereq-python; no Diagrid signal, so no diagrid skill applies."
+    },
+    {
+      "id": 33,
+      "query": "create a Dapr publisher and subscriber in C#",
+      "expect": "dapr-skills:create-pubsub-dotnet",
+      "rationale": "Added for the language-parity baseline. New .NET pub/sub app, not workflow; no existing project and no Diagrid signal."
+    },
+    {
+      "id": 34,
+      "query": "create a pub/sub app in Python with FastAPI",
+      "expect": "dapr-skills:create-pubsub-python",
+      "rationale": "Added for the language-parity baseline. FastAPI names the Python skill; verbatim trigger phrase."
+    },
+    {
+      "id": 35,
+      "query": "review my C# Dapr subscribers for CloudEvent handling and dead-letter behaviour",
+      "expect": "dapr-skills:review-pubsub-subscriptions",
+      "rationale": "Added for the language-parity baseline. Audit of .NET subscription handlers; must not fire review-pubsub-publishing (publish side) or review-pubsub-components (YAML)."
+    },
+    {
+      "id": 36,
+      "query": "review my Python Dapr publisher for swallowed publish failures",
+      "expect": "dapr-skills:review-pubsub-publishing",
+      "rationale": "Added for the language-parity baseline. Publish side of pub/sub in Python; must not fire review-pubsub-subscriptions."
+    },
+    {
+      "id": 37,
+      "query": "audit the subscription handlers in my Node.js Dapr service",
+      "expect": "dapr-skills:review-pubsub-subscriptions",
+      "rationale": "Added for the language-parity baseline. TypeScript subscribers; review-pubsub-subscriptions names TypeScript in its description. Must not fire migrate-workflow-typescript."
+    },
+    {
+      "id": 38,
+      "query": "audit my Dapr pubsub YAML for inline secrets",
+      "expect": "dapr-skills:review-pubsub-components",
+      "rationale": "Added for the language-parity baseline. Configuration review, no language involved."
+    },
+    {
+      "id": 39,
+      "query": "do a read-only audit of my C# Dapr workflow for replay safety",
+      "expect": "dapr-skills:review-workflow-determinism",
+      "rationale": "Added for the language-parity baseline. .NET workflow audit. Wording follows the description's own 'read-only audit' and 'replay safety'; plain 'review for determinism' phrasings are already the known diagrid-determinism risk in queries 9 and 10."
+    },
+    {
+      "id": 40,
+      "query": "do a read-only audit of my TypeScript Dapr workflow for replay safety",
+      "expect": "dapr-skills:review-workflow-determinism",
+      "rationale": "Added for the language-parity baseline. TypeScript workflow audit; review-workflow-determinism names TypeScript. Must not fire create-workflow-typescript or migrate-workflow-typescript."
+    },
+    {
+      "id": 41,
+      "query": "review the HTTP endpoints my Python Dapr workflow app exposes for starting and terminating runs",
+      "expect": "dapr-skills:review-workflow-management",
+      "rationale": "Added for the language-parity baseline. Management endpoints in a Python app, with no Diagrid signal, so not diagrid:diagrid-debug or diagrid-operate."
     }
   ]
 }
