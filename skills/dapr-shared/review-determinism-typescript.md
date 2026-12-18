@@ -1,6 +1,6 @@
 # Determinism Checklist — TypeScript
 
-Apply each rule below to every file in `workflow_files` produced by `review-detect-target.md`. The "scope" of every rule is the body of a workflow function — one annotated `TWorkflow`, or whose first parameter is a `WorkflowContext` — plus any helper it calls. Both generator forms are workflows, `function*` and `async function*`, and a workflow declared as neither is in scope too: that is what DWF-DET-018 reports. Findings inside activity functions (first parameter `WorkflowActivityContext`) are out of scope for this skill.
+Apply each rule below to every file in `workflow_files` produced by `review-detect-target.md`. The "scope" of every rule is the body of a workflow function — a function annotated `TWorkflow`, or whose first parameter is a `WorkflowContext` — plus any helper it calls. Both generator forms are workflows, `function*` and `async function*`, and a workflow that is a generator in neither form is in scope too: that is what DWF-DET-018 reports. Findings inside activity functions (first parameter `WorkflowActivityContext`) are out of scope for this skill.
 
 Rule source: see [`../create-workflow-typescript/REFERENCE.md`](../create-workflow-typescript/REFERENCE.md) — sections "Workflow determinism", "SDK gotchas to know before you extend this app" and the one listing what the pinned `@dapr/dapr` adds. The SDK version is pinned in [`dapr-versions.md`](dapr-versions.md).
 
